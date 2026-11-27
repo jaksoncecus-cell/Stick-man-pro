@@ -1937,6 +1937,126 @@ export function calculateHitReaction(reactionType: string, fromDir: number): Hit
     damage = 104;
     color = '#fde047';
     isHeavy = true;
+  } else if (reactionType === 'monkeyking2_acro_1') {
+    velX = fromDir * 5;
+    velY = -2;
+    damage = 15;
+    color = '#facc15';
+    isHeavy = false;
+  } else if (reactionType === 'monkeyking2_acro_2') {
+    velX = fromDir * 6;
+    velY = -4;
+    damage = 18;
+    color = '#fde047';
+    isHeavy = false;
+  } else if (reactionType === 'monkeyking2_acro_3') {
+    velX = fromDir * 7;
+    velY = -7;
+    damage = 21;
+    color = '#fbbf24';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_acro_4') {
+    velX = fromDir * 8;
+    velY = -9;
+    damage = 25;
+    color = '#f97316';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_acro_5') {
+    velX = fromDir * 12;
+    velY = -12;
+    damage = 28;
+    color = '#ef4444';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_acro_6') {
+    velX = fromDir * 48;
+    velY = -16;
+    damage = 38;
+    color = '#fef08a';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_uppercut') {
+    velX = fromDir * 9;
+    velY = -36;
+    damage = 32;
+    color = '#fde047';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_far_lance') {
+    velX = fromDir * 24;
+    velY = -8;
+    damage = 28;
+    color = '#fbbf24';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_acro_dive') {
+    velX = fromDir * 10;
+    velY = -22;
+    damage = 34;
+    color = '#f59e0b';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_transform_burst') {
+    velX = fromDir * 30;
+    velY = -14;
+    damage = 18;
+    color = '#fef08a';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_ult1_tick') {
+    velX = fromDir * 3;
+    velY = -6;
+    damage = 28;
+    color = '#fde047';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_ult1_slam') {
+    velX = fromDir * 52;
+    velY = -20;
+    damage = 83;
+    color = '#f97316';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_ult2_clone') {
+    velX = fromDir * 4;
+    velY = -7;
+    damage = 28;
+    color = '#fbbf24';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_ult2_finish') {
+    velX = fromDir * 56;
+    velY = -22;
+    damage = 85;
+    color = '#ef4444';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_ult3_cleave') {
+    velX = fromDir * 5;
+    velY = -8;
+    damage = 45;
+    color = '#fde047';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_ult3_pillar') {
+    velX = fromDir * 58;
+    velY = -24;
+    damage = 120;
+    color = '#f59e0b';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_ult4_blitz') {
+    velX = fromDir * 3;
+    velY = -5;
+    damage = 36;
+    color = '#fef08a';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_ult4_detonate') {
+    velX = fromDir * 60;
+    velY = -26;
+    damage = 110;
+    color = '#f97316';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_ult5_tick') {
+    velX = fromDir * 2;
+    velY = -4;
+    damage = 42;
+    color = '#fde047';
+    isHeavy = true;
+  } else if (reactionType === 'monkeyking2_ult5_cataclysm') {
+    velX = fromDir * 66;
+    velY = -30;
+    damage = 140;
+    color = '#fffbeb';
+    isHeavy = true;
   } else if (reactionType === 'lego_hit_1') {
     velX = fromDir * 4.5;
     velY = -1.5;
@@ -3338,6 +3458,7 @@ export function computeFighterMaxHp(characterId: string): number {
   if (characterId === 'legoman3') return 1650;
   if (characterId === 'warrior2' || characterId === 'narutokurama') return 1550;
   if (characterId === 'crag') return 1500;
+  if (characterId === 'monkeyking2') return 1480;
   if (characterId === 'tentacle2' || characterId === 'narutorage1') return 1400;
   if (characterId === 'legoman' || characterId === 'elemental' || characterId === 'gangster') return 1350;
   if (characterId === 'legoman2') return 1300;
@@ -3425,7 +3546,15 @@ export function applyHorizontalFriction(velX: number, state: string, isAirborne:
     state === 'gangster_ult1_driveby' ||
     state === 'gangster_ult2_beatdown' ||
     state === 'gangster_ult3_cement' ||
-    state === 'gangster_ult4_godfather'
+    state === 'gangster_ult4_godfather' ||
+    state === 'far_m1_monkeyking2' ||
+    state === 'monkeyking2_acro_dive' ||
+    state === 'monkeyking2_transform' ||
+    state === 'monkeyking2_ult1_cyclone' ||
+    state === 'monkeyking2_ult2_clones' ||
+    state === 'monkeyking2_ult3_pillar' ||
+    state === 'monkeyking2_ult4_nirvana' ||
+    state === 'monkeyking2_ult5_cataclysm'
   ) {
     const next = velX * 0.94;
     return Math.abs(next) < 0.3 ? 0 : next;
@@ -3674,6 +3803,7 @@ const OFFENSIVE_STATE_PREFIXES = [
   'aimbot_',
   'gungirl_',
   'monkey_',
+  'monkeyking2_',
   'lego_',
   'lego2_',
   'lego3_',

@@ -1,4 +1,4 @@
-export type CharacterId = 'white' | 'white2' | 'warrior' | 'warrior2' | 'aimbot' | 'gungirl' | 'tentacle' | 'tentacle2' | 'boxer' | 'lightning' | 'lightning2' | 'dragon' | 'dragon2' | 'bubblegum' | 'bubblegum2' | 'titan' | 'crag' | 'master' | 'light' | 'superman' | 'mech' | 'mecca' | 'cloner' | 'qattara' | 'spiderman' | 'monkeyking' | 'legoman' | 'legoman2' | 'legoman3' | 'gangster' | 'galaxyman' | 'elemental' | 'nova' | 'waterboy' | 'naruto' | 'narutorage1' | 'narutokurama';
+export type CharacterId = 'white' | 'white2' | 'warrior' | 'warrior2' | 'aimbot' | 'gungirl' | 'tentacle' | 'tentacle2' | 'boxer' | 'lightning' | 'lightning2' | 'dragon' | 'dragon2' | 'bubblegum' | 'bubblegum2' | 'titan' | 'crag' | 'master' | 'light' | 'superman' | 'mech' | 'mecca' | 'cloner' | 'qattara' | 'spiderman' | 'monkeyking' | 'monkeyking2' | 'legoman' | 'legoman2' | 'legoman3' | 'gangster' | 'galaxyman' | 'elemental' | 'nova' | 'waterboy' | 'naruto' | 'narutorage1' | 'narutokurama';
 
 export interface MoveInfo {
   name: string;
@@ -1339,6 +1339,71 @@ export const PLAYABLE_CHARACTERS: Record<CharacterId, CharacterConfig> = {
       range: 9.5,
     },
   },
+  monkeyking2: {
+    id: 'monkeyking2',
+    name: 'Monkey King 2',
+    title: 'Victorious Fighting Buddha · 5 Ults & Transformation',
+    tagline: 'Aerobatic Sovereign far surpassing the original! Flips, handstands, corkscrew-spins through 6-hit Nimbus combos, awakens Celestial Sage Transformation [Q] (+25% DMG, speed & Dharma halo), and commands 5 colossal Ultimates.',
+    color: '#facc15',
+    accentColor: '#dc2626',
+    speed: 10.4,
+    dashSpeed: 40,
+    comboCount: 6,
+    difficulty: 'Medium',
+    category: 'martial',
+    price: 3600000,
+    isFree: false,
+    ultimates: {
+      ult1: {
+        name: 'Cloud-Vault Staff Cyclone',
+        command: 'ULT 1 (Key C)',
+        description: 'Tosses two spinning Nimbus Discs to juggle the foe mid-air while executing 4 blazing corkscrew flips, finishing with an extending Ruyi Meteor Slam!',
+        damage: 195,
+        badge: 'Aerobatic Cyclone · 195 DMG',
+      },
+      ult2: {
+        name: '72-Flip Mirage Clone Barrage',
+        command: 'ULT 2 (Key V)',
+        description: 'Backflips high onto his Nimbus Cloud and rains down 6 somersaulting Monkey Clones from every angle before a synchronized double-staff dive smash!',
+        damage: 225,
+        badge: '72-Clone Aerial Swarm',
+      },
+      ult3: {
+        name: 'Heaven-Splitting Jingu Bang Pillars',
+        command: 'ULT 3 (Key B)',
+        description: 'Rockets skyward on a double-tuck flip, transforms his staff into 3 falling celestial golden pillars, then drops a giant Heaven-Splitting Crush!',
+        damage: 255,
+        badge: '3 Falling Heaven Pillars',
+      },
+      ult4: {
+        name: 'Somersault Nirvana Blitz',
+        command: 'ULT 4 (Key N)',
+        description: 'Ignites Celestial Sage Dharma Aura, blitzing the arena in 5 blazing golden zig-zag flips around the target before detonating a Radiant Lotus Nova!',
+        damage: 290,
+        badge: '4th Ult · Sage Blitz',
+      },
+      ult5: {
+        name: 'Great Sage Cosmic Pillar Cataclysm',
+        command: 'ULT 5 (Key M)',
+        description: 'Ascends in full Celestial Form above a Golden Nimbus Lotus as 5 orbiting Heaven Pillars trap the foe beneath a descending planetary Ruyi Jingu Bang!',
+        damage: 350,
+        badge: '5th Ult · Cosmic Cutscene',
+      },
+    },
+    moves: [
+      { name: 'Celestial Great Sage Form (14s)', command: 'Key Q / HUD Button', description: 'Radial golden shockwave burst (+25% all DMG, +25% speed, Nimbus Cloud hover, Dharma Halo & extended blazing staff for 14s)!', damage: 18 },
+      { name: '6-Hit Aerobatic Nimbus Chain', command: 'Hit (Close 1-6)', description: 'Cloud-Flip Palm (15) -> Helicopter Staff Spin (18) -> Handstand Split Kick (21) -> Triple-Somersault Flurry (25) -> Nimbus Backflip Cleave (28) -> Giant Meteor Slam (38)!', damage: 145 },
+      { name: 'Far M1: Nimbus Disc & Somersault Lance', command: 'Hit (Far > 135px, 1.1s CD)', description: 'Vaults forward through a mid-air flip, launching a spinning Nimbus Staff Disc and extending lance thrust across the arena!', damage: 28 },
+      { name: '72-Flip Nimbus Cyclone Dive', command: 'Down + Up (2.0s CD)', description: 'Tucks into a high-speed spinning cyclone dive that rebounds targets upward for relentless aerial combo extensions!', damage: 34 },
+      { name: 'Sky-Corkscrew Vault Uppercut', command: 'Up (Uppercut)', description: 'Explodes into a vertical corkscrew spin with Ruyi Jingu Bang to hoist enemies high into juggle range!', damage: 32 },
+    ],
+    stats: {
+      speed: 10.4,
+      power: 9.9,
+      combos: 10.0,
+      range: 9.8,
+    },
+  },
   legoman: {
     id: 'legoman',
     name: 'Lego Man',
@@ -2088,6 +2153,7 @@ export const CHARACTER_LIST: CharacterConfig[] = [
   PLAYABLE_CHARACTERS.aimbot,
   PLAYABLE_CHARACTERS.gungirl,
   PLAYABLE_CHARACTERS.monkeyking,
+  PLAYABLE_CHARACTERS.monkeyking2,
   PLAYABLE_CHARACTERS.gangster,
   PLAYABLE_CHARACTERS.legoman,
   PLAYABLE_CHARACTERS.legoman2,
@@ -2270,6 +2336,7 @@ export const FULL_BODY_CHARACTER_IDS: ReadonlySet<string> = new Set([
   'narutorage1',
   'narutokurama',
   'dragon2',
+  'monkeyking2',
 ]);
 
 export function isFullBodyGroundedCharacter(characterId: string): boolean {

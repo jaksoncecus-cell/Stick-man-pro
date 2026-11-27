@@ -78,6 +78,9 @@ import {
   drawRuyiJinguBang,
   computeMonkeyHandCatchReachPose,
 } from '../game/monkeyKingGraphics';
+import {
+  drawFullMonkeyKing2Canvas,
+} from '../game/monkeyKing2Graphics';
 import { drawFullLegoManCanvas } from '../game/legoManGraphics';
 import { drawFullLegoMan2Canvas } from '../game/legoMan2Graphics';
 import { drawFullLegoMan3Canvas } from '../game/legoMan3Graphics';
@@ -284,6 +287,8 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
           ? 'rgba(34, 211, 238, 0.54)'
           : selectedChar.id === 'monkeyking'
           ? 'rgba(245, 158, 11, 0.52)'
+          : selectedChar.id === 'monkeyking2'
+          ? 'rgba(250, 204, 21, 0.64)'
           : selectedChar.id === 'gangster'
           ? 'rgba(245, 158, 11, 0.56)'
           : selectedChar.id === 'legoman3'
@@ -343,9 +348,9 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
           : 'rgba(245, 158, 11, 0.3)';
       ctx.fillStyle = glowColor;
       ctx.beginPath();
-      const podiumShift = selectedChar.id === 'crag' ? 70 : selectedChar.id === 'tentacle' || selectedChar.id === 'tentacle2' ? 76 : selectedChar.id === 'elemental' ? 70 : selectedChar.id === 'nova' || selectedChar.id === 'waterboy' || selectedChar.id === 'naruto' || selectedChar.id === 'narutorage1' || selectedChar.id === 'narutokurama' ? 70 : selectedChar.id === 'galaxyman' ? 72 : selectedChar.id === 'legoman' || selectedChar.id === 'legoman2' || selectedChar.id === 'legoman3' || selectedChar.id === 'gangster' ? 70 : selectedChar.id === 'titan' ? 68 : selectedChar.id === 'lightning2' || selectedChar.id === 'boxer' ? 64 : selectedChar.id === 'warrior2' ? 72 : selectedChar.id === 'warrior' || selectedChar.id === 'aimbot' || selectedChar.id === 'gungirl' || selectedChar.id === 'monkeyking' ? 66 : 58;
-      const podiumRx = selectedChar.id === 'crag' || selectedChar.id === 'tentacle' || selectedChar.id === 'tentacle2' ? 84 : selectedChar.id === 'titan' || selectedChar.id === 'warrior2' ? 76 : selectedChar.id === 'galaxyman' ? 74 : selectedChar.id === 'elemental' || selectedChar.id === 'nova' || selectedChar.id === 'waterboy' || selectedChar.id === 'naruto' || selectedChar.id === 'narutorage1' || selectedChar.id === 'narutokurama' ? 72 : selectedChar.id === 'lightning2' || selectedChar.id === 'boxer' ? 70 : selectedChar.id === 'legoman' || selectedChar.id === 'legoman2' || selectedChar.id === 'legoman3' || selectedChar.id === 'gangster' ? 68 : selectedChar.id === 'warrior' || selectedChar.id === 'aimbot' || selectedChar.id === 'gungirl' || selectedChar.id === 'monkeyking' ? 64 : 58;
-      ctx.ellipse(centerX, centerY + podiumShift, podiumRx, (selectedChar.id === 'titan' || selectedChar.id === 'crag' || selectedChar.id === 'tentacle' || selectedChar.id === 'tentacle2' || selectedChar.id === 'elemental' || selectedChar.id === 'nova' || selectedChar.id === 'waterboy' || selectedChar.id === 'naruto' || selectedChar.id === 'narutorage1' || selectedChar.id === 'narutokurama' || selectedChar.id === 'warrior2') ? 18 : 15, 0, 0, Math.PI * 2);
+      const podiumShift = selectedChar.id === 'crag' ? 70 : selectedChar.id === 'tentacle' || selectedChar.id === 'tentacle2' ? 76 : selectedChar.id === 'monkeyking2' ? 46 : selectedChar.id === 'elemental' ? 70 : selectedChar.id === 'nova' || selectedChar.id === 'waterboy' || selectedChar.id === 'naruto' || selectedChar.id === 'narutorage1' || selectedChar.id === 'narutokurama' ? 70 : selectedChar.id === 'galaxyman' ? 72 : selectedChar.id === 'legoman' || selectedChar.id === 'legoman2' || selectedChar.id === 'legoman3' || selectedChar.id === 'gangster' ? 70 : selectedChar.id === 'titan' ? 68 : selectedChar.id === 'lightning2' || selectedChar.id === 'boxer' ? 64 : selectedChar.id === 'warrior2' ? 72 : selectedChar.id === 'warrior' || selectedChar.id === 'aimbot' || selectedChar.id === 'gungirl' || selectedChar.id === 'monkeyking' ? 66 : 58;
+      const podiumRx = selectedChar.id === 'crag' || selectedChar.id === 'tentacle' || selectedChar.id === 'tentacle2' ? 84 : selectedChar.id === 'titan' || selectedChar.id === 'warrior2' ? 76 : selectedChar.id === 'galaxyman' ? 74 : selectedChar.id === 'elemental' || selectedChar.id === 'nova' || selectedChar.id === 'waterboy' || selectedChar.id === 'naruto' || selectedChar.id === 'narutorage1' || selectedChar.id === 'narutokurama' || selectedChar.id === 'monkeyking2' ? 72 : selectedChar.id === 'lightning2' || selectedChar.id === 'boxer' ? 70 : selectedChar.id === 'legoman' || selectedChar.id === 'legoman2' || selectedChar.id === 'legoman3' || selectedChar.id === 'gangster' ? 68 : selectedChar.id === 'warrior' || selectedChar.id === 'aimbot' || selectedChar.id === 'gungirl' || selectedChar.id === 'monkeyking' ? 64 : 58;
+      ctx.ellipse(centerX, centerY + podiumShift, podiumRx, selectedChar.id === 'monkeyking2' ? 11 : (selectedChar.id === 'titan' || selectedChar.id === 'crag' || selectedChar.id === 'tentacle' || selectedChar.id === 'tentacle2' || selectedChar.id === 'elemental' || selectedChar.id === 'nova' || selectedChar.id === 'waterboy' || selectedChar.id === 'naruto' || selectedChar.id === 'narutorage1' || selectedChar.id === 'narutokurama' || selectedChar.id === 'warrior2') ? 18 : 15, 0, 0, Math.PI * 2);
       ctx.fill();
 
       if (selectedChar.id === 'tentacle') {
@@ -979,6 +984,54 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
           },
           false,
           previewStage
+        );
+        ctx.restore();
+        animId = requestAnimationFrame(render);
+        return;
+      }
+
+      if (selectedChar.id === 'monkeyking2') {
+        const cycle = frame % 260;
+        const previewState =
+          cycle < 40
+            ? 'idle'
+            : cycle < 82
+            ? 'punch_3'
+            : cycle < 122
+            ? 'punch_5'
+            : cycle < 164
+            ? 'monkeyking2_transform'
+            : cycle < 212
+            ? 'idle'
+            : 'monkeyking2_ult4_nirvana';
+        const isTransformedPreview = cycle >= 145;
+        const stateFrame =
+          previewState === 'punch_3'
+            ? cycle - 40
+            : previewState === 'punch_5'
+            ? cycle - 82
+            : previewState === 'monkeyking2_transform'
+            ? cycle - 122
+            : previewState === 'monkeyking2_ult4_nirvana'
+            ? cycle - 212
+            : frame;
+        ctx.save();
+        ctx.translate(centerX, centerY + 46);
+        ctx.scale(0.84, 0.84);
+        drawFullMonkeyKing2Canvas(
+          ctx,
+          stateFrame,
+          previewState,
+          {
+            head: 0,
+            body: 0,
+            lArm: [0, 0],
+            rArm: [0, 0],
+            lLeg: [0, 0],
+            rLeg: [0, 0],
+          },
+          false,
+          isTransformedPreview
         );
         ctx.restore();
         animId = requestAnimationFrame(render);

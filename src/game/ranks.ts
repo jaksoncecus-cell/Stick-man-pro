@@ -603,6 +603,7 @@ export const ALL_BOT_CHARACTER_IDS = [
   'aimbot',
   'gungirl',
   'monkeyking',
+  'monkeyking2',
   'legoman',
   'legoman2',
   'legoman3',
@@ -636,6 +637,7 @@ export const POWERHOUSE_BOT_CHARACTER_IDS: readonly BotPlayableCharacterId[] = [
   'gangster',
   'aimbot',
   'monkeyking',
+  'monkeyking2',
   'warrior',
   'warrior2',
   'naruto',
@@ -651,6 +653,7 @@ export const SPAMMY_BOT_CHARACTER_IDS: readonly BotPlayableCharacterId[] = [
   'tentacle2',
   'legoman3',
   'monkeyking',
+  'monkeyking2',
   'warrior2',
   'narutorage1',
   'legoman',
@@ -713,6 +716,7 @@ export function getCharacterMaxComboHits(characterId: string): number {
     characterId === 'spiderman' ||
     characterId === 'warrior' ||
     characterId === 'monkeyking' ||
+    characterId === 'monkeyking2' ||
     characterId === 'aimbot' ||
     characterId === 'narutokurama'
   ) {
@@ -761,7 +765,8 @@ export function getCharacterKillComboUlt(characterId: string, outerEarthReady = 
     characterId === 'gungirl' ||
     characterId === 'galaxyman' ||
     characterId === 'tentacle2' ||
-    characterId === 'legoman3'
+    characterId === 'legoman3' ||
+    characterId === 'monkeyking2'
   ) {
     return 'ultimate_5';
   }
@@ -1104,6 +1109,7 @@ export function generateRandomOpponent(playerRankId: number): {
   const isNova = playableId === 'nova';
   const isElemental = playableId === 'elemental';
   const isMonkeyKing = playableId === 'monkeyking';
+  const isMonkeyKing2 = playableId === 'monkeyking2';
   const isLegoMan = playableId === 'legoman';
   const isLegoMan2 = playableId === 'legoman2';
   const isLegoMan3 = playableId === 'legoman3';
@@ -1155,6 +1161,8 @@ export function generateRandomOpponent(playerRankId: number): {
       ? 'LEGO Man 2'
       : isLegoMan
       ? 'Lego Man'
+      : isMonkeyKing2
+      ? 'Monkey King 2'
       : isMonkeyKing
       ? 'Monkey King'
       : isGunGirl
@@ -1221,6 +1229,8 @@ export function generateRandomOpponent(playerRankId: number): {
       : isLegoMan2
       ? '#dc2626'
       : isLegoMan
+      ? '#facc15'
+      : isMonkeyKing2
       ? '#facc15'
       : isMonkeyKing
       ? '#ef4444'
@@ -1289,6 +1299,8 @@ export function generateRandomOpponent(playerRankId: number): {
       ? '1300 HP · Web-Swing Stunt Combos · Animated Mask · +35% XP / +50% Coins'
       : isLegoMan
       ? '1350 HP · Slow & Heavy Brick Hit Combos Only'
+      : isMonkeyKing2
+      ? '1480 HP · Aerobatic Flips, Celestial Sage Transform & 5 Ults'
       : isMonkeyKing
       ? '1150 HP · Air-Spinning Ruyi Staff & Hand-Catch Arts'
       : isGunGirl
@@ -1354,6 +1366,8 @@ export function generateRandomOpponent(playerRankId: number): {
       ? 'Spider-LEGO Acrobat · Rank & Coin Grinder'
       : isLegoMan
       ? 'ABS Plastic Heavy Brawler'
+      : isMonkeyKing2
+      ? 'Victorious Fighting Buddha · 5 Ults & Transformation'
       : isMonkeyKing
       ? 'Great Sage, Equal of Heaven · Ruyi Staff Master'
       : isGunGirl

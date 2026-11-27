@@ -314,6 +314,18 @@ const FIGHTER_PRESENTATIONS: Record<CharacterId, FighterPresentation> = {
     primaryButtonClass: 'from-red-700 via-amber-500 to-yellow-400 text-slate-950',
     isMatteZeroVfx: false,
   },
+  monkeyking2: {
+    code: 'SAGE2',
+    accentHex: '#fde047',
+    secondaryHex: '#dc2626',
+    badgeText: '5 ULTS · SAGE FORM',
+    combatBrief: 'Aerobatic Flips · Celestial Form · 5 Ults',
+    stanceSubtitle: 'Monkey King 2 · Victorious Fighting Buddha · 5 Ults & Transform',
+    emblemBgStyle: 'linear-gradient(135deg, #dc2626 0%, #f59e0b 48%, #fef08a 100%)',
+    selectedCardClass: 'border-yellow-300 bg-amber-950/45 ring-1 ring-yellow-300/85',
+    primaryButtonClass: 'from-red-600 via-amber-400 to-yellow-300 text-slate-950',
+    isMatteZeroVfx: false,
+  },
   legoman: {
     code: 'LEGO',
     accentHex: '#fde047',

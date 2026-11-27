@@ -488,6 +488,27 @@ import {
   drawMonkeyCatchRingsAndClouds,
 } from './game/monkeyKingGraphics';
 import {
+  MONKEYKING2_COMBO_MAX_HITS,
+  MONKEYKING2_TRANSFORM_DURATION_FRAMES,
+  MONKEYKING2_FAR_M1_COOLDOWN_FRAMES,
+  MONKEYKING2_ACRO_SPECIAL_COOLDOWN_FRAMES,
+  MonkeyKing2StaffProjectile,
+  MonkeyKing2AcroClone,
+  MonkeyKing2Shockwave,
+  MonkeyKing2Afterimage,
+  MonkeyKing2CutsceneState,
+  canActivateMonkeyKing2Transform,
+  stepMonkeyKing2TransformTimers,
+  getMonkeyKing2TransformDamageMultiplier,
+  createMonkeyKing2CosmicCutscene,
+  stepMonkeyKing2CosmicCutscene,
+  stepMonkeyKing2StaffProjectile,
+  stepMonkeyKing2AcroClone,
+  computeMonkeyKing2Pose,
+  drawFullMonkeyKing2Canvas,
+  drawMonkeyKing2WorldVfx,
+} from './game/monkeyKing2Graphics';
+import {
   LEGO_MAN_SCALE,
   LEGO_COMBO_MAX_HITS,
   LEGO_COMBO_WINDOW_FRAMES,
@@ -1029,6 +1050,12 @@ export default function App() {
   const monkeyCatchRingsRef = useRef<MonkeyCatchRing[]>([]);
   const monkeyCloudPuffsRef = useRef<MonkeyCloudPuff[]>([]);
   const monkeyStaffIdRef = useRef<number>(1);
+  const monkeyKing2ProjectilesRef = useRef<MonkeyKing2StaffProjectile[]>([]);
+  const monkeyKing2ClonesRef = useRef<MonkeyKing2AcroClone[]>([]);
+  const monkeyKing2ShockwavesRef = useRef<MonkeyKing2Shockwave[]>([]);
+  const monkeyKing2AfterimagesRef = useRef<MonkeyKing2Afterimage[]>([]);
+  const monkeyKing2CutsceneRef = useRef<MonkeyKing2CutsceneState | null>(null);
+  const monkeyKing2VfxIdRef = useRef<number>(1);
   const legoBricksRef = useRef<LegoBrickParticle[]>([]);
   const legoAttackVisualsRef = useRef<LegoAttackVisual[]>([]);
   const legoConstructedWeaponsRef = useRef<LegoConstructedWeapon[]>([]);
@@ -2303,6 +2330,9 @@ export default function App() {
     gunGirlWeapon: GunGirlWeapon;
     gunGirlSwitchCooldown: number;
     monkeyFlySpinCooldown: number;
+    monkeyKing2TransformTimer: number;
+    monkeyKing2TransformCooldown: number;
+    monkeyKing2AcroCooldown: number;
     galaxySkin: GalaxySkinId;
     outerEarthCooldown: number;
     aimbotSnapCooldown: number;
@@ -2379,6 +2409,9 @@ export default function App() {
       this.gunGirlWeapon = 'pistol';
       this.gunGirlSwitchCooldown = 0;
       this.monkeyFlySpinCooldown = 0;
+      this.monkeyKing2TransformTimer = 0;
+      this.monkeyKing2TransformCooldown = 0;
+      this.monkeyKing2AcroCooldown = 0;
       this.galaxySkin = isPlayer ? galaxySkinRef.current : 'crimson_eclipse';
       this.outerEarthCooldown = 0;
       this.aimbotSnapCooldown = 0;
@@ -2448,6 +2481,9 @@ export default function App() {
       this.gunGirlWeapon = 'pistol';
       this.gunGirlSwitchCooldown = 0;
       this.monkeyFlySpinCooldown = 0;
+      this.monkeyKing2TransformTimer = 0;
+      this.monkeyKing2TransformCooldown = 0;
+      this.monkeyKing2AcroCooldown = 0;
       this.galaxySkin = this.isPlayer ? galaxySkinRef.current : 'crimson_eclipse';
       this.outerEarthCooldown = 0;
       this.aimbotSnapCooldown = 0;
@@ -2493,6 +2529,35 @@ export default function App() {
       if (this.narutoKuramaRoarCooldown > 0) this.narutoKuramaRoarCooldown--;
       if (this.gunGirlSwitchCooldown > 0) this.gunGirlSwitchCooldown--;
       if (this.monkeyFlySpinCooldown > 0) this.monkeyFlySpinCooldown--;
+      if (this.monkeyKing2AcroCooldown > 0) this.monkeyKing2AcroCooldown--;
+      if (this.characterId === 'monkeyking2') {
+        const mk2Step = stepMonkeyKing2TransformTimers(
+          this.monkeyKing2TransformTimer,
+          this.monkeyKing2TransformCooldown,
+          1
+        );
+        this.monkeyKing2TransformTimer = mk2Step.transformTimer;
+        this.monkeyKing2TransformCooldown = mk2Step.transformCooldown;
+        if (mk2Step.justEnded) {
+          showFloatingText('CELESTIAL SAGE FORM ENDED');
+        }
+        if (
+          this.monkeyKing2TransformTimer > 0 &&
+          !this.isKO &&
+          qualityConfigRef.current.allowAmbientParticles &&
+          this.animFrame % 5 === 0
+        ) {
+          particlesRef.current.push({
+            x: this.pos.x + (Math.random() - 0.5) * 38,
+            y: this.pos.y - 16 - Math.random() * 88,
+            vx: (Math.random() - 0.5) * 2.2,
+            vy: -Math.random() * 2.4 - 0.8,
+            life: 0.48,
+            color: this.animFrame % 10 === 0 ? '#fef08a' : '#f97316',
+            size: Math.random() * 3.2 + 1.6,
+          });
+        }
+      }
       if (this.kineticDomainTimer > 0) this.kineticDomainTimer--;
       if (this.outerEarthCooldown > 0) this.outerEarthCooldown--;
       if (this.aimbotSnapCooldown > 0) this.aimbotSnapCooldown--;
@@ -2685,6 +2750,22 @@ export default function App() {
           ? { hoverOffset: -45, targetY: floor - 45, isFlying: true }
           : { hoverOffset: 0, targetY: floor, isFlying: false };
 
+      const mk2Flight =
+        this.characterId === 'monkeyking2' && !this.isKO
+          ? this.state === 'monkeyking2_ult5_cataclysm'
+            ? { targetY: floor - 115, isFlying: true, isAirborne: true }
+            : this.state === 'monkeyking2_ult1_cyclone' ||
+              this.state === 'monkeyking2_ult2_clones' ||
+              this.state === 'monkeyking2_ult3_pillar' ||
+              this.state === 'monkeyking2_ult4_nirvana' ||
+              this.state === 'monkeyking2_acro_dive' ||
+              this.state === 'far_m1_monkeyking2'
+            ? { targetY: floor - 36, isFlying: true, isAirborne: true }
+            : this.state === 'monkeyking2_transform'
+            ? { targetY: floor - 18, isFlying: true, isAirborne: false }
+            : { targetY: floor, isFlying: false, isAirborne: false }
+          : { targetY: floor, isFlying: false, isAirborne: false };
+
       // Physics (Superman & Nova continuously levitate unless knocked back or KO; Monkey King flies on Nimbus during aerial spin/ults; Spider-Man suspends on web lines during aerial ults)
       if (this.characterId === 'superman' && !isSupermanKnockback) {
         const { targetY } = computeSupermanHoverY(floor, this.animFrame, this.state);
@@ -2711,6 +2792,10 @@ export default function App() {
         this.pos.y += (monkeyFlight.targetY - this.pos.y) * 0.26;
         this.vel.y = 0;
         this.isAirborne = true;
+      } else if (mk2Flight.isFlying) {
+        this.pos.y += (mk2Flight.targetY - this.pos.y) * 0.28;
+        this.vel.y = 0;
+        this.isAirborne = mk2Flight.isAirborne;
       } else if (isSpidermanAerialUlt || this.warriorGrappleTimer > 0 || isAimbotOffensiveLock) {
         this.vel.y = 0;
         this.isAirborne = isAimbotOffensiveLock ? this.pos.y < floor - 4 : this.warriorGrappleTimer <= 0;
@@ -3001,6 +3086,37 @@ export default function App() {
         });
       }
 
+      if (
+        trailGfx.allowTrails &&
+        trailGfx.maxAfterimages > 0 &&
+        this.characterId === 'monkeyking2' &&
+        !this.isKO &&
+        this.animFrame % 2 === 0 &&
+        (this.state === 'dash' ||
+          this.state === 'uppercut' ||
+          this.state === 'far_m1_monkeyking2' ||
+          this.state.startsWith('punch') ||
+          this.state.startsWith('monkeyking2_') ||
+          (this.monkeyKing2TransformTimer > 0 && this.state === 'run'))
+      ) {
+        const pose = computeMonkeyKing2Pose(
+          this.animFrame,
+          this.state,
+          this.angles,
+          this.monkeyKing2TransformTimer > 0
+        );
+        monkeyKing2AfterimagesRef.current.push({
+          x: this.pos.x,
+          y: this.pos.y - pose.hoverY,
+          dir: this.dir,
+          bodySpinRad: pose.bodySpinRad,
+          isTransformed: this.monkeyKing2TransformTimer > 0,
+          life: this.state.startsWith('monkeyking2_ult') ? 16 : 11,
+          maxLife: this.state.startsWith('monkeyking2_ult') ? 16 : 11,
+        });
+        applyArrayCapInPlace(monkeyKing2AfterimagesRef.current, trailGfx.maxAfterimages);
+      }
+
       // Failsafe timer
       if (
         this.animFrame > 200 &&
@@ -3112,6 +3228,14 @@ export default function App() {
           'monkeyking_ult2_nimbus',
           'monkeyking_ult3_pillar',
           'monkeyking_ult4_clones',
+          'far_m1_monkeyking2',
+          'monkeyking2_acro_dive',
+          'monkeyking2_transform',
+          'monkeyking2_ult1_cyclone',
+          'monkeyking2_ult2_clones',
+          'monkeyking2_ult3_pillar',
+          'monkeyking2_ult4_nirvana',
+          'monkeyking2_ult5_cataclysm',
           'lego_ult1_combo',
           'lego_ult2_beatdown',
           'lego_ult3_hammer',
@@ -3218,6 +3342,7 @@ export default function App() {
       const isWarrior2 = this.characterId === 'warrior2';
       const isGunGirl = this.characterId === 'gungirl';
       const isMonkeyKing = this.characterId === 'monkeyking';
+      const isMonkeyKing2 = this.characterId === 'monkeyking2';
       const isAttacking =
         this.state.startsWith('punch') ||
         this.state === 'uppercut' ||
@@ -3236,6 +3361,8 @@ export default function App() {
         this.state === 'far_m1_gungirl' ||
         this.state.startsWith('monkeyking_') ||
         this.state === 'far_m1_monkeyking' ||
+        this.state.startsWith('monkeyking2_') ||
+        this.state === 'far_m1_monkeyking2' ||
         this.state.startsWith('lego_') ||
         this.state.startsWith('lego3_') ||
         this.state.startsWith('gangster_') ||
@@ -3254,7 +3381,7 @@ export default function App() {
         this.state === 'far_m1_narutorage1' ||
         this.state.startsWith('narutokurama_') ||
         this.state === 'far_m1_narutokurama';
-      const rate = isBoxer && isAttacking ? 0.56 : isMonkeyKing && isAttacking ? 0.48 : (isWarrior || isGunGirl) && isAttacking ? 0.44 : isTitan && isAttacking ? 0.32 : isWarrior2 && isAttacking ? 0.24 : isAttacking ? 0.28 : 0.22;
+      const rate = isBoxer && isAttacking ? 0.56 : isMonkeyKing2 && isAttacking ? 0.52 : isMonkeyKing && isAttacking ? 0.48 : (isWarrior || isGunGirl) && isAttacking ? 0.44 : isTitan && isAttacking ? 0.32 : isWarrior2 && isAttacking ? 0.24 : isAttacking ? 0.28 : 0.22;
       this.angles.body += (this.targetAngles.body - this.angles.body) * rate;
       this.angles.head += (this.targetAngles.head - this.angles.head) * rate;
 
@@ -3332,7 +3459,7 @@ export default function App() {
       }
 
       // Allow attack-canceling into Breakout Evade (or Stickman Pro V2's FREE Flow Phantom Step combo-extender!)
-      const isAttacking = ['punch_1', 'punch_2', 'punch_3', 'punch_4', 'punch_5', 'punch_6', 'kick_4', 'uppercut', 'slam_down', 'white2_ground_bounce', 'far_m1_warrior', 'warrior_ground_bounce', 'far_m1_warrior2', 'warrior2_ground_bounce', 'aimbot_ground_bounce', 'far_m1_gungirl', 'far_m1_monkeyking', 'monkeyking_fly_spin', 'far_m1_legoman2', 'far_m1_legoman3', 'far_m1_gangster', 'far_m1_nova', 'far_m1_waterboy', 'far_m1_naruto', 'far_m1_narutorage1', 'far_m1_narutokurama'].includes(this.state);
+      const isAttacking = ['punch_1', 'punch_2', 'punch_3', 'punch_4', 'punch_5', 'punch_6', 'kick_4', 'uppercut', 'slam_down', 'white2_ground_bounce', 'far_m1_warrior', 'warrior_ground_bounce', 'far_m1_warrior2', 'warrior2_ground_bounce', 'aimbot_ground_bounce', 'far_m1_gungirl', 'far_m1_monkeyking', 'monkeyking_fly_spin', 'far_m1_monkeyking2', 'monkeyking2_acro_dive', 'far_m1_legoman2', 'far_m1_legoman3', 'far_m1_gangster', 'far_m1_nova', 'far_m1_waterboy', 'far_m1_naruto', 'far_m1_narutorage1', 'far_m1_narutokurama'].includes(this.state);
       const flowOpp = p2Ref.current;
       const canWhite2FlowStep =
         this.characterId === 'white2' &&
@@ -3548,6 +3675,14 @@ export default function App() {
         'monkeyking_ult2_nimbus',
         'monkeyking_ult3_pillar',
         'monkeyking_ult4_clones',
+        'far_m1_monkeyking2',
+        'monkeyking2_acro_dive',
+        'monkeyking2_transform',
+        'monkeyking2_ult1_cyclone',
+        'monkeyking2_ult2_clones',
+        'monkeyking2_ult3_pillar',
+        'monkeyking2_ult4_nirvana',
+        'monkeyking2_ult5_cataclysm',
         'lego_ult1_combo',
         'lego_ult2_beatdown',
         'lego_ult3_hammer',
@@ -3757,6 +3892,16 @@ export default function App() {
           }
           return;
         }
+        if (this.characterId === 'monkeyking2' && keys.down) {
+          keys.uppercut = false;
+          if (this.monkeyKing2AcroCooldown <= 0) {
+            this.executeMonkeyKing2AcroDive();
+          } else {
+            const secs = Math.max(1, Math.ceil(this.monkeyKing2AcroCooldown / 60));
+            showFloatingText(`72-FLIP DIVE COOLDOWN (${secs}s)`);
+          }
+          return;
+        }
         if (this.characterId === 'naruto' && keys.down) {
           keys.uppercut = false;
           if (this.narutoTrapCooldown <= 0) {
@@ -3806,12 +3951,12 @@ export default function App() {
         this.state = 'idle';
         this.vel.x = 0;
       } else if (keys.left) {
-        const runSpeed = this.gumSwordActive ? 5.5 : (this.characterId === 'crag' ? 6.0 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 6.4 : this.characterId === 'elemental' ? 7.4 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 10.6 : 8.2) : this.characterId === 'lightning' ? 11 : this.characterId === 'narutokurama' ? 10.8 : this.characterId === 'lightning2' ? 10.6 : this.characterId === 'spiderman' ? 10.4 : this.characterId === 'narutorage1' ? 10.3 : this.characterId === 'white2' ? (this.kineticDomainTimer > 0 ? 11.4 : 9.8) : this.characterId === 'superman' || this.characterId === 'monkeyking' || this.characterId === 'nova' ? 9.8 : this.characterId === 'qattara' || this.characterId === 'naruto' || this.characterId === 'legoman2' || this.characterId === 'aimbot' ? 9.6 : this.characterId === 'dragon2' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' ? 9.4 : this.characterId === 'tentacle2' || this.characterId === 'gangster' ? 9.2 : this.characterId === 'mecca' ? 9.0 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 8.8 : this.characterId === 'bubblegum2' ? 8.8 : this.characterId === 'tentacle' ? 8.4 : this.characterId === 'master' ? 8.2 : this.characterId === 'titan' ? 8.6 : 8);
+        const runSpeed = this.gumSwordActive ? 5.5 : (this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 12.6 : 10.6) : this.characterId === 'crag' ? 6.0 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 6.4 : this.characterId === 'elemental' ? 7.4 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 10.6 : 8.2) : this.characterId === 'lightning' ? 11 : this.characterId === 'narutokurama' ? 10.8 : this.characterId === 'lightning2' ? 10.6 : this.characterId === 'spiderman' ? 10.4 : this.characterId === 'narutorage1' ? 10.3 : this.characterId === 'white2' ? (this.kineticDomainTimer > 0 ? 11.4 : 9.8) : this.characterId === 'superman' || this.characterId === 'monkeyking' || this.characterId === 'nova' ? 9.8 : this.characterId === 'qattara' || this.characterId === 'naruto' || this.characterId === 'legoman2' || this.characterId === 'aimbot' ? 9.6 : this.characterId === 'dragon2' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' ? 9.4 : this.characterId === 'tentacle2' || this.characterId === 'gangster' ? 9.2 : this.characterId === 'mecca' ? 9.0 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 8.8 : this.characterId === 'bubblegum2' ? 8.8 : this.characterId === 'tentacle' ? 8.4 : this.characterId === 'master' ? 8.2 : this.characterId === 'titan' ? 8.6 : 8);
         this.vel.x = -runSpeed;
         this.dir = -1;
         this.state = 'run';
       } else if (keys.right) {
-        const runSpeed = this.gumSwordActive ? 5.5 : (this.characterId === 'crag' ? 6.0 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 6.4 : this.characterId === 'elemental' ? 7.4 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 10.6 : 8.2) : this.characterId === 'lightning' ? 11 : this.characterId === 'narutokurama' ? 10.8 : this.characterId === 'lightning2' ? 10.6 : this.characterId === 'spiderman' ? 10.4 : this.characterId === 'narutorage1' ? 10.3 : this.characterId === 'white2' ? (this.kineticDomainTimer > 0 ? 11.4 : 9.8) : this.characterId === 'superman' || this.characterId === 'monkeyking' || this.characterId === 'nova' ? 9.8 : this.characterId === 'qattara' || this.characterId === 'naruto' || this.characterId === 'legoman2' || this.characterId === 'aimbot' ? 9.6 : this.characterId === 'dragon2' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' ? 9.4 : this.characterId === 'tentacle2' || this.characterId === 'gangster' ? 9.2 : this.characterId === 'mecca' ? 9.0 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 8.8 : this.characterId === 'bubblegum2' ? 8.8 : this.characterId === 'tentacle' ? 8.4 : this.characterId === 'master' ? 8.2 : this.characterId === 'titan' ? 8.6 : 8);
+        const runSpeed = this.gumSwordActive ? 5.5 : (this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 12.6 : 10.6) : this.characterId === 'crag' ? 6.0 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 6.4 : this.characterId === 'elemental' ? 7.4 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 10.6 : 8.2) : this.characterId === 'lightning' ? 11 : this.characterId === 'narutokurama' ? 10.8 : this.characterId === 'lightning2' ? 10.6 : this.characterId === 'spiderman' ? 10.4 : this.characterId === 'narutorage1' ? 10.3 : this.characterId === 'white2' ? (this.kineticDomainTimer > 0 ? 11.4 : 9.8) : this.characterId === 'superman' || this.characterId === 'monkeyking' || this.characterId === 'nova' ? 9.8 : this.characterId === 'qattara' || this.characterId === 'naruto' || this.characterId === 'legoman2' || this.characterId === 'aimbot' ? 9.6 : this.characterId === 'dragon2' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' ? 9.4 : this.characterId === 'tentacle2' || this.characterId === 'gangster' ? 9.2 : this.characterId === 'mecca' ? 9.0 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 8.8 : this.characterId === 'bubblegum2' ? 8.8 : this.characterId === 'tentacle' ? 8.4 : this.characterId === 'master' ? 8.2 : this.characterId === 'titan' ? 8.6 : 8);
         this.vel.x = runSpeed;
         this.dir = 1;
         this.state = 'run';
@@ -3849,6 +3994,7 @@ export default function App() {
         warriorSkyCutsceneRef.current?.active ||
         aimbotSkyCutsceneRef.current?.active ||
         narutoKuramaCutsceneRef.current?.active ||
+        monkeyKing2CutsceneRef.current?.active ||
         lightning2CutsceneRef.current?.active
       );
 
@@ -4039,6 +4185,14 @@ export default function App() {
         'monkeyking_ult2_nimbus',
         'monkeyking_ult3_pillar',
         'monkeyking_ult4_clones',
+        'far_m1_monkeyking2',
+        'monkeyking2_acro_dive',
+        'monkeyking2_transform',
+        'monkeyking2_ult1_cyclone',
+        'monkeyking2_ult2_clones',
+        'monkeyking2_ult3_pillar',
+        'monkeyking2_ult4_nirvana',
+        'monkeyking2_ult5_cataclysm',
         'lego_ult1_combo',
         'lego_ult2_beatdown',
         'lego_ult3_hammer',
@@ -4124,6 +4278,17 @@ export default function App() {
 
       this.dir = dist > 0 ? 1 : -1;
 
+      if (
+        this.characterId === 'monkeyking2' &&
+        canActivateMonkeyKing2Transform(this.monkeyKing2TransformTimer, this.monkeyKing2TransformCooldown) &&
+        !anyCutsceneRefActive &&
+        Math.random() < 0.08
+      ) {
+        this.executeMonkeyKing2Transform();
+        this.aiDecisionTimer = 6;
+        return;
+      }
+
       // 1. Reactive Dash / Cross-up against Player Attacks (free neutral dash, no evade charge wasted)
       const isPlayerAttacking = aiProf.smartReadAllAttacks
         ? isOffensiveActionState(p1.state)
@@ -4200,7 +4365,8 @@ export default function App() {
         narutoRasenshurikensRef.current.some(rs => rs.ownerIsPlayer && isProjectileThreateningAi(rs.x, rs.vx, this.pos.x, 250)) ||
         narutoRage1ArmsRef.current.some(arm => arm.ownerIsPlayer && arm.phase === 'extend' && isProjectileThreateningAi(arm.x + arm.dir * arm.reach, arm.dir * arm.speed, this.pos.x, 210)) ||
         narutoKuramaArmsRef.current.some(arm => arm.ownerIsPlayer && arm.phase === 'extend' && isProjectileThreateningAi(arm.x + arm.dir * arm.reach, arm.dir * arm.speed, this.pos.x, 220)) ||
-        narutoKuramaOrbsRef.current.some(orb => orb.ownerIsPlayer && isProjectileThreateningAi(orb.x, orb.vx, this.pos.x, 240))
+        narutoKuramaOrbsRef.current.some(orb => orb.ownerIsPlayer && isProjectileThreateningAi(orb.x, orb.vx, this.pos.x, 240)) ||
+        monkeyKing2ProjectilesRef.current.some(p => p.ownerIsPlayer && isProjectileThreateningAi(p.x, p.vx, this.pos.x, 240))
       );
       if (!anyCutsceneRefActive && (hasBubbleNear || hasPackNear || hasOtherPlayerProjectileNear) && this.dashCooldown <= 0) {
         if (Math.random() < aiProf.dodgeChance) {
@@ -4255,14 +4421,15 @@ export default function App() {
           (this.characterId === 'mecca' && canDropMeccaTrap(this.meccaTrapCooldown, true) && absDist < 260) ||
           (this.characterId === 'tentacle' && canDropTentacleTrap(this.tentacleTrapCooldown, true) && absDist < 270) ||
           (this.characterId === 'tentacle2' && canDropTentacle2Trap(this.tentacleTrapCooldown, true) && absDist < 280) ||
-          (this.characterId === 'monkeyking' && this.monkeyFlySpinCooldown <= 0 && absDist > 90 && absDist < 340);
+          (this.characterId === 'monkeyking' && this.monkeyFlySpinCooldown <= 0 && absDist > 90 && absDist < 340) ||
+          (this.characterId === 'monkeyking2' && this.monkeyKing2AcroCooldown <= 0 && absDist < 320);
 
         const hasFarM1Kit = [
           'waterboy', 'nova', 'naruto', 'narutorage1', 'narutokurama', 'elemental',
           'galaxyman', 'cloner', 'qattara', 'dragon2', 'lightning2', 'spiderman',
           'legoman2', 'legoman3', 'gangster', 'bubblegum2', 'crag', 'boxer',
           'white2', 'mech', 'mecca', 'tentacle', 'tentacle2', 'warrior',
-          'warrior2', 'gungirl', 'monkeyking', 'light',
+          'warrior2', 'gungirl', 'monkeyking', 'monkeyking2', 'light',
         ].includes(this.characterId);
         const farM1Ready = hasFarM1Kit && this.farM1Cooldown <= 0;
 
@@ -4306,6 +4473,7 @@ export default function App() {
           else if (this.characterId === 'tentacle') this.executeTentacleTrapDrop();
           else if (this.characterId === 'tentacle2') this.executeTentacle2TrapDrop();
           else if (this.characterId === 'monkeyking') this.executeMonkeyKingFlySpin();
+          else if (this.characterId === 'monkeyking2') this.executeMonkeyKing2AcroDive();
           this.aiDecisionTimer = 0;
           return;
         }
@@ -4354,7 +4522,7 @@ export default function App() {
           if (this.characterId === 'narutokurama') {
             const idx = Math.min(8, Math.floor(Math.random() * 8) + 1);
             ultType = `ultimate_${idx}`;
-          } else if (this.characterId === 'gungirl' || this.characterId === 'galaxyman' || this.characterId === 'tentacle2' || this.characterId === 'legoman3') {
+          } else if (this.characterId === 'gungirl' || this.characterId === 'galaxyman' || this.characterId === 'tentacle2' || this.characterId === 'legoman3' || this.characterId === 'monkeyking2') {
             const roll = Math.random();
             ultType =
               roll < 0.2
@@ -4731,6 +4899,27 @@ export default function App() {
         }
       }
 
+      // Monkey King 2 72-Flip Dive & Far M1 Nimbus Disc AI
+      if (this.characterId === 'monkeyking2') {
+        if (
+          this.monkeyKing2AcroCooldown <= 0 &&
+          absDist > 85 &&
+          absDist < 340 &&
+          Math.random() < diff.attackAggression * 0.45
+        ) {
+          this.executeMonkeyKing2AcroDive();
+          const [minDelay, maxDelay] = diff.aiReactionDelay;
+          this.aiDecisionTimer = minDelay + Math.random() * (maxDelay - minDelay);
+          return;
+        }
+        if (absDist > 135 && this.farM1Cooldown <= 0 && Math.random() < diff.attackAggression * 0.5) {
+          this.startAction('punch');
+          const [minDelay, maxDelay] = diff.aiReactionDelay;
+          this.aiDecisionTimer = minDelay + Math.random() * (maxDelay - minDelay);
+          return;
+        }
+      }
+
       // Target far: dash in (free neutral approach dash, preserves evade charges)
       if (absDist > aiProf.dashDistance && this.dashCooldown <= 0 && Math.random() < diff.dashChance) {
         this.startAction('dash');
@@ -4740,7 +4929,7 @@ export default function App() {
 
       // Walk in
       const baseWalk = aiProf.walkSpeed;
-      const walkSpeed = this.characterId === 'crag' ? Math.max(4.0, baseWalk - 1.2) : this.characterId === 'warrior2' ? Math.max(4.1, baseWalk - 1.1) : this.characterId === 'legoman' ? Math.max(4.4, baseWalk - 1.0) : this.characterId === 'elemental' ? Math.max(5.0, baseWalk - 0.6) : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? baseWalk + 1.8 : baseWalk) : this.characterId === 'narutokurama' ? baseWalk + 1.2 : this.characterId === 'narutorage1' || this.characterId === 'monkeyking' || this.characterId === 'galaxyman' || this.characterId === 'nova' ? baseWalk + 0.9 : this.characterId === 'legoman2' ? baseWalk + 0.8 : this.characterId === 'warrior' ? baseWalk + 0.6 : this.characterId === 'titan' ? baseWalk + 1.4 : baseWalk;
+      const walkSpeed = this.characterId === 'crag' ? Math.max(4.0, baseWalk - 1.2) : this.characterId === 'warrior2' ? Math.max(4.1, baseWalk - 1.1) : this.characterId === 'legoman' ? Math.max(4.4, baseWalk - 1.0) : this.characterId === 'elemental' ? Math.max(5.0, baseWalk - 0.6) : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? baseWalk + 1.8 : baseWalk) : this.characterId === 'monkeyking2' ? baseWalk + (this.monkeyKing2TransformTimer > 0 ? 2.2 : 1.1) : this.characterId === 'narutokurama' ? baseWalk + 1.2 : this.characterId === 'narutorage1' || this.characterId === 'monkeyking' || this.characterId === 'galaxyman' || this.characterId === 'nova' ? baseWalk + 0.9 : this.characterId === 'legoman2' ? baseWalk + 0.8 : this.characterId === 'warrior' ? baseWalk + 0.6 : this.characterId === 'titan' ? baseWalk + 1.4 : baseWalk;
       if (absDist > 105) {
         this.state = 'run';
         this.vel.x = this.dir * walkSpeed;
@@ -5100,6 +5289,18 @@ export default function App() {
             this.executeMonkeyKingUlt2PillarSmash(opp);
           } else if (opp) {
             this.executeMonkeyKingUlt1CatchSlam(opp);
+          }
+        } else if (this.characterId === 'monkeyking2') {
+          if (isUlt5 && opp) {
+            this.executeMonkeyKing2Ult5Cataclysm(opp);
+          } else if (isUlt4 && opp) {
+            this.executeMonkeyKing2Ult4Nirvana(opp);
+          } else if (isUlt3 && opp) {
+            this.executeMonkeyKing2Ult3Pillar(opp);
+          } else if (isUlt2 && opp) {
+            this.executeMonkeyKing2Ult2Clones(opp);
+          } else if (opp) {
+            this.executeMonkeyKing2Ult1Cyclone(opp);
           }
         } else if (this.characterId === 'legoman') {
           if (isUlt4 && opp) {
@@ -6416,6 +6617,52 @@ export default function App() {
           }
         }
 
+        // Monkey King 2 Far M1 Check: Aerobatic Nimbus Disc Toss + Somersault Staff Lance!
+        if (this.characterId === 'monkeyking2') {
+          const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
+          const dist = opp ? Math.abs(opp.pos.x - this.pos.x) : 0;
+          if (dist > 135) {
+            if (this.farM1Cooldown <= 0) {
+              const isTrans = this.monkeyKing2TransformTimer > 0;
+              this.state = 'far_m1_monkeyking2';
+              this.animFrame = 0;
+              this.farM1Cooldown = MONKEYKING2_FAR_M1_COOLDOWN_FRAMES;
+              if (opp) {
+                this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+              }
+              this.vel.x = this.dir * (isTrans ? 24 : 20);
+              showFloatingText(isTrans ? 'GREAT SAGE JINGU NIMBUS LANCE!' : 'NIMBUS DISC LANCE!');
+              screenShakeRef.current = 20;
+              monkeyKing2ProjectilesRef.current.push({
+                id: monkeyKing2VfxIdRef.current++,
+                ownerIsPlayer: this.isPlayer,
+                kind: 'nimbus_disc',
+                x: this.pos.x + this.dir * 38,
+                y: this.pos.y - 68,
+                vx: this.dir * (isTrans ? 21 : 17.5),
+                vy: -0.6,
+                dir: (this.dir >= 0 ? 1 : -1) as 1 | -1,
+                rotation: 0,
+                length: isTrans ? 148 : 126,
+                thickness: isTrans ? 9.5 : 8,
+                life: 1.0,
+                maxLife: 1.0,
+                hasHit: false,
+                damageReaction: 'monkeyking2_far_lance',
+                isTransformed: isTrans,
+              });
+              setTimeout(() => {
+                if (this.state === 'far_m1_monkeyking2') this.state = 'idle';
+              }, 360);
+              return;
+            } else {
+              const secsRemaining = Math.max(1, Math.ceil(this.farM1Cooldown / 60));
+              showFloatingText(`NIMBUS LANCE IN ${secsRemaining}s`);
+              return;
+            }
+          }
+        }
+
         // Galaxy Man Far M1 (> 130px, 1.4s CD): Shooting Star Meteor Projectile!
         if (this.characterId === 'galaxyman') {
           const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
@@ -6730,7 +6977,7 @@ export default function App() {
         }
 
         const maxComboHits =
-          this.characterId === 'white2' || this.characterId === 'spiderman' || this.characterId === 'warrior' || this.characterId === 'monkeyking'
+          this.characterId === 'white2' || this.characterId === 'spiderman' || this.characterId === 'warrior' || this.characterId === 'monkeyking' || this.characterId === 'monkeyking2'
             ? 6
             : (this.characterId === 'aimbot')
             ? AIMBOT_COMBO_MAX_HITS
@@ -6770,7 +7017,7 @@ export default function App() {
           this.aimbotSnapCooldown = Math.max(this.aimbotSnapCooldown, AIMBOT_SNAP_DASH_COOLDOWN_FRAMES);
         }
         this.comboIndex = (this.comboIndex + 1) % maxComboHits;
-        this.comboTimer = this.characterId === 'aimbot' ? AIMBOT_COMBO_WINDOW_FRAMES : this.characterId === 'white2' || this.characterId === 'legoman' ? LEGO_COMBO_WINDOW_FRAMES : this.characterId === 'legoman2' ? LEGO2_COMBO_WINDOW_FRAMES : this.characterId === 'legoman3' ? LEGO3_COMBO_WINDOW_FRAMES : this.characterId === 'gangster' ? GANGSTER_COMBO_WINDOW_FRAMES : this.characterId === 'warrior2' ? WARRIOR2_COMBO_WINDOW_FRAMES : this.characterId === 'galaxyman' ? GALAXY_COMBO_WINDOW_FRAMES : this.characterId === 'elemental' ? ELEMENTAL_COMBO_WINDOW_FRAMES : this.characterId === 'nova' ? NOVA_COMBO_WINDOW_FRAMES : this.characterId === 'waterboy' ? WATERBOY_COMBO_WINDOW_FRAMES : this.characterId === 'naruto' ? NARUTO_COMBO_WINDOW_FRAMES : this.characterId === 'narutorage1' ? NARUTO_RAGE1_COMBO_WINDOW_FRAMES : this.characterId === 'narutokurama' ? NARUTOKURAMA_COMBO_WINDOW_FRAMES : this.characterId === 'spiderman' || this.characterId === 'boxer' || this.characterId === 'tentacle' || this.characterId === 'tentacle2' || this.characterId === 'warrior' || this.characterId === 'monkeyking' ? 85 : this.characterId === 'bubblegum2' || this.characterId === 'crag' ? 75 : 55;
+        this.comboTimer = this.characterId === 'aimbot' ? AIMBOT_COMBO_WINDOW_FRAMES : this.characterId === 'white2' || this.characterId === 'legoman' ? LEGO_COMBO_WINDOW_FRAMES : this.characterId === 'legoman2' ? LEGO2_COMBO_WINDOW_FRAMES : this.characterId === 'legoman3' ? LEGO3_COMBO_WINDOW_FRAMES : this.characterId === 'gangster' ? GANGSTER_COMBO_WINDOW_FRAMES : this.characterId === 'warrior2' ? WARRIOR2_COMBO_WINDOW_FRAMES : this.characterId === 'galaxyman' ? GALAXY_COMBO_WINDOW_FRAMES : this.characterId === 'elemental' ? ELEMENTAL_COMBO_WINDOW_FRAMES : this.characterId === 'nova' ? NOVA_COMBO_WINDOW_FRAMES : this.characterId === 'waterboy' ? WATERBOY_COMBO_WINDOW_FRAMES : this.characterId === 'naruto' ? NARUTO_COMBO_WINDOW_FRAMES : this.characterId === 'narutorage1' ? NARUTO_RAGE1_COMBO_WINDOW_FRAMES : this.characterId === 'narutokurama' ? NARUTOKURAMA_COMBO_WINDOW_FRAMES : this.characterId === 'monkeyking2' ? 95 : this.characterId === 'spiderman' || this.characterId === 'boxer' || this.characterId === 'tentacle' || this.characterId === 'tentacle2' || this.characterId === 'warrior' || this.characterId === 'monkeyking' ? 85 : this.characterId === 'bubblegum2' || this.characterId === 'crag' ? 75 : 55;
       } else {
         if (type === 'uppercut' && this.characterId === 'light') {
           const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
@@ -7590,6 +7837,42 @@ export default function App() {
           });
           monkeyAerialStaffRef.current.push(staff);
         }
+      } else if (type === 'uppercut' && this.characterId === 'monkeyking2') {
+        const transBoost = this.monkeyKing2TransformTimer > 0 ? 3 : 0;
+        this.vel.y = -8;
+        this.vel.x = this.dir * (12 + transBoost);
+        showFloatingText('SKY-CORKSCREW NIMBUS VAULT!');
+        screenShakeRef.current = 26;
+        monkeyKing2ShockwavesRef.current.push({
+          id: monkeyKing2VfxIdRef.current++,
+          x: this.pos.x + this.dir * 26,
+          y: this.pos.y - 45,
+          radius: 16,
+          maxRadius: 94,
+          life: 0.55,
+          maxLife: 0.55,
+          primaryColor: '#fde047',
+          secondaryColor: '#f97316',
+          kind: 'nimbus_ring',
+        });
+      } else if (this.characterId === 'monkeyking2' && this.state.startsWith('punch')) {
+        const transBoost = this.monkeyKing2TransformTimer > 0 ? 3 : 0;
+        const stepNum = Number(this.state.replace('punch_', '')) || 1;
+        this.vel.x = this.dir * (9.5 + stepNum * 0.9 + transBoost);
+        if (stepNum === 5 || stepNum === 6) {
+          monkeyKing2ShockwavesRef.current.push({
+            id: monkeyKing2VfxIdRef.current++,
+            x: this.pos.x + this.dir * 32,
+            y: this.pos.y - 44,
+            radius: 14,
+            maxRadius: stepNum === 6 ? 115 : 82,
+            life: 0.45,
+            maxLife: 0.45,
+            primaryColor: stepNum === 6 ? '#facc15' : '#fb923c',
+            secondaryColor: '#ef4444',
+            kind: stepNum === 6 ? 'pillar_slam' : 'nimbus_ring',
+          });
+        }
       } else if (type === 'uppercut' && this.characterId === 'legoman') {
         this.vel.y = 0;
         this.vel.x = this.dir * 6.5;
@@ -7938,10 +8221,22 @@ export default function App() {
 
       if (type === 'dash') {
         soundFx.playDash();
-        const dSpeed = this.gumSwordActive ? 22 : (this.characterId === 'crag' ? 24 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 25 : this.characterId === 'elemental' ? 29 : this.characterId === 'legoman3' ? 30 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 31 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 36 : 31) : this.characterId === 'master' ? 29 : this.characterId === 'lightning' || this.characterId === 'narutokurama' ? 42 : this.characterId === 'lightning2' || this.characterId === 'narutorage1' ? 40 : this.characterId === 'spiderman' ? 39 : this.characterId === 'white2' || this.characterId === 'legoman2' ? 38 : this.characterId === 'qattara' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'naruto' ? 37 : this.characterId === 'superman' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'aimbot' ? 36 : this.characterId === 'dragon2' || this.characterId === 'mecca' || this.characterId === 'tentacle2' ? 35 : this.characterId === 'titan' ? 35 : this.characterId === 'dragon' || this.characterId === 'gangster' ? 34 : this.characterId === 'bubblegum2' || this.characterId === 'tentacle' ? 33 : 28);
+        const dSpeed = this.gumSwordActive ? 22 : (this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 45 : 40) : this.characterId === 'crag' ? 24 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 25 : this.characterId === 'elemental' ? 29 : this.characterId === 'legoman3' ? 30 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 31 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 36 : 31) : this.characterId === 'master' ? 29 : this.characterId === 'lightning' || this.characterId === 'narutokurama' ? 42 : this.characterId === 'lightning2' || this.characterId === 'narutorage1' ? 40 : this.characterId === 'spiderman' ? 39 : this.characterId === 'white2' || this.characterId === 'legoman2' ? 38 : this.characterId === 'qattara' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'naruto' ? 37 : this.characterId === 'superman' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'aimbot' ? 36 : this.characterId === 'dragon2' || this.characterId === 'mecca' || this.characterId === 'tentacle2' ? 35 : this.characterId === 'titan' ? 35 : this.characterId === 'dragon' || this.characterId === 'gangster' ? 34 : this.characterId === 'bubblegum2' || this.characterId === 'tentacle' ? 33 : 28);
         this.vel.x = this.dir * dSpeed;
-        this.dashCooldown = this.characterId === 'narutorage1' || this.characterId === 'narutokurama' ? 20 : this.characterId === 'legoman2' ? 24 : this.characterId === 'nova' || this.characterId === 'naruto' ? 26 : this.characterId === 'spiderman' || this.characterId === 'monkeyking' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'gangster' ? 28 : this.characterId === 'white2' || this.characterId === 'warrior' || this.characterId === 'gungirl' ? 30 : this.characterId === 'legoman3' || this.characterId === 'tentacle2' ? 32 : this.characterId === 'aimbot' || this.characterId === 'mecca' || this.characterId === 'tentacle' ? 34 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 28 : 36) : this.characterId === 'bubblegum2' || this.characterId === 'elemental' ? 38 : this.characterId === 'warrior2' ? 44 : this.characterId === 'legoman' ? 46 : this.characterId === 'crag' ? 48 : 45;
-        if (this.characterId === 'legoman2') {
+        this.dashCooldown = this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 18 : 22) : this.characterId === 'narutorage1' || this.characterId === 'narutokurama' ? 20 : this.characterId === 'legoman2' ? 24 : this.characterId === 'nova' || this.characterId === 'naruto' ? 26 : this.characterId === 'spiderman' || this.characterId === 'monkeyking' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'gangster' ? 28 : this.characterId === 'white2' || this.characterId === 'warrior' || this.characterId === 'gungirl' ? 30 : this.characterId === 'legoman3' || this.characterId === 'tentacle2' ? 32 : this.characterId === 'aimbot' || this.characterId === 'mecca' || this.characterId === 'tentacle' ? 34 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 28 : 36) : this.characterId === 'bubblegum2' || this.characterId === 'elemental' ? 38 : this.characterId === 'warrior2' ? 44 : this.characterId === 'legoman' ? 46 : this.characterId === 'crag' ? 48 : 45;
+        if (this.characterId === 'monkeyking2') {
+          for (let p = 0; p < 10; p++) {
+            particlesRef.current.push({
+              x: this.pos.x - this.dir * 12,
+              y: this.pos.y - 44 + (Math.random() - 0.5) * 26,
+              vx: -this.dir * (Math.random() * 8 + 3),
+              vy: (Math.random() - 0.5) * 5,
+              life: 0.5,
+              color: p % 2 === 0 ? '#fde047' : '#f97316',
+              size: Math.random() * 4 + 2,
+            });
+          }
+        } else if (this.characterId === 'legoman2') {
           lego2WebVisualsRef.current.push(
             createLego2WebVisual('web_splat', this.pos.x + this.dir * 38, this.pos.y - 135, this.dir, {
               scale: 0.9,
@@ -8003,7 +8298,7 @@ export default function App() {
             this.state = 'idle';
             this.vel.x = 0;
           }
-        }, this.characterId === 'white2' || this.characterId === 'narutokurama' ? 140 : this.characterId === 'narutorage1' ? 145 : this.characterId === 'nova' || this.characterId === 'naruto' || this.characterId === 'legoman2' ? 155 : this.characterId === 'spiderman' || this.characterId === 'monkeyking' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'gangster' ? 160 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 165 : this.characterId === 'tentacle2' ? 170 : this.characterId === 'mecca' || this.characterId === 'tentacle' ? 175 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 155 : 185) : this.characterId === 'bubblegum2' || this.characterId === 'elemental' ? 180 : this.characterId === 'legoman3' ? 185 : this.characterId === 'warrior2' ? 205 : this.characterId === 'legoman' ? 210 : this.characterId === 'crag' ? 220 : 200);
+        }, this.characterId === 'white2' || this.characterId === 'narutokurama' || this.characterId === 'monkeyking2' ? 140 : this.characterId === 'narutorage1' ? 145 : this.characterId === 'nova' || this.characterId === 'naruto' || this.characterId === 'legoman2' ? 155 : this.characterId === 'spiderman' || this.characterId === 'monkeyking' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'gangster' ? 160 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 165 : this.characterId === 'tentacle2' ? 170 : this.characterId === 'mecca' || this.characterId === 'tentacle' ? 175 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 155 : 185) : this.characterId === 'bubblegum2' || this.characterId === 'elemental' ? 180 : this.characterId === 'legoman3' ? 185 : this.characterId === 'warrior2' ? 205 : this.characterId === 'legoman' ? 210 : this.characterId === 'crag' ? 220 : 200);
         return;
       }
 
@@ -8066,6 +8361,8 @@ export default function App() {
         ? (this.state === 'punch_1' ? 46 : this.state === 'punch_2' ? 50 : this.state === 'punch_3' ? 54 : this.state === 'punch_4' ? 58 : this.state === 'punch_5' ? 62 : this.state === 'punch_6' ? 76 : 68)
         : this.characterId === 'monkeyking'
         ? (this.state === 'punch_1' ? 58 : this.state === 'punch_2' ? 66 : this.state === 'punch_3' ? 76 : this.state === 'punch_4' ? 86 : this.state === 'punch_5' ? 92 : this.state === 'punch_6' ? 112 : 95)
+        : this.characterId === 'monkeyking2'
+        ? (this.state === 'punch_1' ? 48 : this.state === 'punch_2' ? 54 : this.state === 'punch_3' ? 62 : this.state === 'punch_4' ? 70 : this.state === 'punch_5' ? 82 : this.state === 'punch_6' ? 98 : 82)
         : this.characterId === 'gungirl'
         ? (this.state === 'punch_1' ? 66 : this.state === 'punch_2' ? 74 : this.state === 'punch_3' ? 82 : this.state === 'punch_4' ? 92 : this.state === 'punch_5' ? 112 : 96)
         : this.characterId === 'boxer'
@@ -8186,6 +8483,8 @@ export default function App() {
             ? (this.state === 'punch_5' || this.state === 'uppercut' ? 168 : 150)
             : this.characterId === 'monkeyking'
             ? (this.state === 'punch_6' ? 208 : this.state === 'uppercut' ? 182 : 172)
+            : this.characterId === 'monkeyking2'
+            ? (this.state === 'punch_6' ? 224 : this.state === 'uppercut' ? 196 : 184)
             : this.characterId === 'warrior'
             ? (this.state === 'uppercut' ? 176 : this.state === 'punch_6' ? 182 : 164)
             : this.characterId === 'aimbot'
@@ -9527,6 +9826,55 @@ export default function App() {
                   size: Math.random() * 3.5 + 1.8,
                 });
               }
+            } else if (this.characterId === 'monkeyking2') {
+              if (this.state === 'punch_1') {
+                reactionType = 'monkeyking2_acro_1';
+              } else if (this.state === 'punch_2') {
+                reactionType = 'monkeyking2_acro_2';
+              } else if (this.state === 'punch_3') {
+                reactionType = 'monkeyking2_acro_3';
+                showFloatingText('HANDSTAND CRESCENT KICK!');
+              } else if (this.state === 'punch_4') {
+                reactionType = 'monkeyking2_acro_4';
+              } else if (this.state === 'punch_5') {
+                reactionType = 'monkeyking2_acro_5';
+                showFloatingText('NIMBUS BACKFLIP CLEAVE!');
+                screenShakeRef.current = 24;
+              } else if (this.state === 'punch_6') {
+                reactionType = 'monkeyking2_acro_6';
+                showFloatingText('GIANT JINGU METEOR SLAM!');
+                screenShakeRef.current = 36;
+                targetTimeScaleRef.current = 0.25;
+                setTimeout(() => (targetTimeScaleRef.current = 1.0), 130);
+              } else if (this.state === 'uppercut') {
+                reactionType = 'monkeyking2_uppercut';
+                screenShakeRef.current = 28;
+              }
+              const isFin = this.state === 'punch_6' || this.state === 'uppercut';
+              triggerImpact(opp.pos.x, opp.pos.y - 64, isFin ? '#fef08a' : '#f59e0b', isFin);
+              monkeyKing2ShockwavesRef.current.push({
+                id: monkeyKing2VfxIdRef.current++,
+                x: opp.pos.x,
+                y: opp.pos.y - 58,
+                radius: 12,
+                maxRadius: isFin ? 110 : 62,
+                life: 0.45,
+                maxLife: 0.45,
+                primaryColor: isFin ? '#fef08a' : '#f59e0b',
+                secondaryColor: '#dc2626',
+                kind: isFin ? 'pillar_slam' : 'nimbus_ring',
+              });
+              for (let p = 0; p < (isFin ? 16 : 9); p++) {
+                particlesRef.current.push({
+                  x: opp.pos.x + (Math.random() - 0.5) * 28,
+                  y: opp.pos.y - 60 + (Math.random() - 0.5) * 26,
+                  vx: this.dir * (Math.random() * 14 + 4),
+                  vy: (Math.random() - 0.5) * 12,
+                  life: 0.55,
+                  color: p % 3 === 0 ? '#fef08a' : p % 3 === 1 ? '#f97316' : '#dc2626',
+                  size: Math.random() * 4 + 2,
+                });
+              }
             } else if (this.characterId === 'legoman' && legoSpecForHit) {
               reactionType = legoSpecForHit.damageType;
               screenShakeRef.current = legoSpecForHit.screenShake;
@@ -10110,6 +10458,8 @@ export default function App() {
         ? (this.state === 'punch_1' ? 125 : this.state === 'punch_2' ? 132 : this.state === 'punch_3' ? 140 : this.state === 'punch_4' ? 150 : this.state === 'punch_5' ? 165 : this.state === 'punch_6' ? 215 : 190)
         : this.characterId === 'monkeyking'
         ? (this.state === 'punch_1' ? 150 : this.state === 'punch_2' ? 160 : this.state === 'punch_3' ? 175 : this.state === 'punch_4' ? 185 : this.state === 'punch_5' ? 205 : this.state === 'punch_6' ? 250 : 225)
+        : this.characterId === 'monkeyking2'
+        ? (this.state === 'punch_1' ? 128 : this.state === 'punch_2' ? 138 : this.state === 'punch_3' ? 150 : this.state === 'punch_4' ? 165 : this.state === 'punch_5' ? 185 : this.state === 'punch_6' ? 235 : 210)
         : this.characterId === 'gungirl'
         ? (this.state === 'punch_1' ? 160 : this.state === 'punch_2' ? 170 : this.state === 'punch_3' ? 185 : this.state === 'punch_4' ? 205 : this.state === 'punch_5' ? 255 : 230)
         : this.characterId === 'boxer'
@@ -10139,14 +10489,14 @@ export default function App() {
         : this.characterId === 'light'
         ? (this.state === 'punch_4' ? 220 : this.state === 'punch_5' ? 340 : this.state === 'uppercut' ? 320 : 160)
         : (this.characterId === 'titan' ? 270 : 300);
-      if (this.characterId !== 'legoman' && this.characterId !== 'legoman2' && this.characterId !== 'legoman3' && this.characterId !== 'gangster' && this.characterId !== 'tentacle2' && this.characterId !== 'warrior2' && this.characterId !== 'aimbot' && this.characterId !== 'elemental' && this.characterId !== 'nova' && this.characterId !== 'waterboy' && this.characterId !== 'naruto' && this.characterId !== 'narutorage1' && this.characterId !== 'narutokurama' && this.characterId !== 'galaxyman' && this.characterId !== 'monkeyking' && this.characterId !== 'warrior' && this.characterId !== 'boxer' && this.characterId !== 'mecca' && this.characterId !== 'crag' && this.characterId !== 'bubblegum2' && this.characterId !== 'white2' && this.characterId !== 'spiderman' && this.characterId !== 'master' && this.characterId !== 'light' && this.characterId !== 'lightning' && this.characterId !== 'lightning2' && this.characterId !== 'superman' && this.characterId !== 'mech' && this.characterId !== 'cloner' && this.characterId !== 'qattara' && this.characterId !== 'dragon2') {
+      if (this.characterId !== 'legoman' && this.characterId !== 'legoman2' && this.characterId !== 'legoman3' && this.characterId !== 'gangster' && this.characterId !== 'tentacle2' && this.characterId !== 'warrior2' && this.characterId !== 'aimbot' && this.characterId !== 'elemental' && this.characterId !== 'nova' && this.characterId !== 'waterboy' && this.characterId !== 'naruto' && this.characterId !== 'narutorage1' && this.characterId !== 'narutokurama' && this.characterId !== 'galaxyman' && this.characterId !== 'monkeyking' && this.characterId !== 'monkeyking2' && this.characterId !== 'warrior' && this.characterId !== 'boxer' && this.characterId !== 'mecca' && this.characterId !== 'crag' && this.characterId !== 'bubblegum2' && this.characterId !== 'white2' && this.characterId !== 'spiderman' && this.characterId !== 'master' && this.characterId !== 'light' && this.characterId !== 'lightning' && this.characterId !== 'lightning2' && this.characterId !== 'superman' && this.characterId !== 'mech' && this.characterId !== 'cloner' && this.characterId !== 'qattara' && this.characterId !== 'dragon2') {
         if (this.state === 'punch_3' || this.state === 'kick_4') duration = this.characterId === 'titan' ? 380 : 450;
         if (this.state === 'uppercut') duration = this.characterId === 'titan' ? 440 : 500;
       }
 
       setTimeout(() => {
         if (this.state.startsWith('punch') || this.state === 'kick_4' || this.state === 'uppercut') {
-          if (this.characterId === 'legoman' || this.characterId === 'legoman2' || this.characterId === 'legoman3' || this.characterId === 'gangster' || this.characterId === 'tentacle2' || this.characterId === 'warrior2' || this.characterId === 'aimbot' || this.characterId === 'elemental' || this.characterId === 'nova' || this.characterId === 'waterboy' || this.characterId === 'naruto' || this.characterId === 'narutorage1' || this.characterId === 'narutokurama' || this.characterId === 'galaxyman' || this.characterId === 'monkeyking' || this.characterId === 'warrior' || this.characterId === 'crag' || this.characterId === 'bubblegum2' || this.characterId === 'white2' || this.characterId === 'spiderman' || this.characterId === 'mecca' || (this.state !== 'punch_3' && this.state !== 'punch_5' && this.state !== 'kick_4')) this.state = 'idle';
+          if (this.characterId === 'legoman' || this.characterId === 'legoman2' || this.characterId === 'legoman3' || this.characterId === 'gangster' || this.characterId === 'tentacle2' || this.characterId === 'warrior2' || this.characterId === 'aimbot' || this.characterId === 'elemental' || this.characterId === 'nova' || this.characterId === 'waterboy' || this.characterId === 'naruto' || this.characterId === 'narutorage1' || this.characterId === 'narutokurama' || this.characterId === 'galaxyman' || this.characterId === 'monkeyking' || this.characterId === 'monkeyking2' || this.characterId === 'warrior' || this.characterId === 'crag' || this.characterId === 'bubblegum2' || this.characterId === 'white2' || this.characterId === 'spiderman' || this.characterId === 'mecca' || (this.state !== 'punch_3' && this.state !== 'punch_5' && this.state !== 'kick_4')) this.state = 'idle';
           else {
             setTimeout(() => {
               this.state = 'idle';
@@ -22186,6 +22536,455 @@ export default function App() {
       }, 1120);
     }
 
+    // Monkey King 2 Transformation [Q]: Celestial Great Sage Mode (+25% dmg, Nimbus Flight, Cosmic Speed)
+    executeMonkeyKing2Transform() {
+      if (this.isKO) return;
+      if (!canActivateMonkeyKing2Transform(this.monkeyKing2TransformTimer, this.monkeyKing2TransformCooldown)) {
+        if (this.monkeyKing2TransformTimer > 0) {
+          showFloatingText('CELESTIAL SAGE FORM ALREADY ACTIVE!');
+        } else {
+          const secs = Math.max(1, Math.ceil(this.monkeyKing2TransformCooldown / 60));
+          showFloatingText(`CELESTIAL FORM COOLDOWN (${secs}s)`);
+        }
+        return;
+      }
+      const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
+      this.monkeyKing2TransformTimer = MONKEYKING2_TRANSFORM_DURATION_FRAMES;
+      this.state = 'monkeyking2_transform';
+      this.animFrame = 0;
+      this.invulnerableTimer = 38;
+      soundFx.playFeverTrigger();
+      showFloatingText('QI-TIAN DA-SHENG! CELESTIAL SAGE FORM! (+25% DMG)');
+      screenShakeRef.current = 32;
+      monkeyKing2ShockwavesRef.current.push({
+        id: monkeyKing2VfxIdRef.current++,
+        x: this.pos.x,
+        y: this.pos.y - 54,
+        radius: 18,
+        maxRadius: 215,
+        life: 0.72,
+        maxLife: 0.72,
+        primaryColor: '#fef08a',
+        secondaryColor: '#f97316',
+        kind: 'transform_burst',
+      });
+      triggerImpact(this.pos.x, this.pos.y - 60, '#fef08a', true);
+      for (let p = 0; p < 22; p++) {
+        const ang = (p / 22) * Math.PI * 2;
+        particlesRef.current.push({
+          x: this.pos.x,
+          y: this.pos.y - 54,
+          vx: Math.cos(ang) * (Math.random() * 12 + 4),
+          vy: Math.sin(ang) * (Math.random() * 10 + 3) - 2,
+          life: 0.65,
+          color: p % 2 === 0 ? '#fef08a' : '#ef4444',
+          size: Math.random() * 4.5 + 2.2,
+        });
+      }
+      if (opp && !opp.isKO && Math.abs(opp.pos.x - this.pos.x) < 195) {
+        const pushDir = opp.pos.x >= this.pos.x ? 1 : -1;
+        this.totalHits++;
+        if (this.isPlayer) {
+          setComboCount(this.totalHits);
+          maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+        }
+        opp.takeHit('monkeyking2_transform_burst', pushDir);
+      }
+      setTimeout(() => {
+        if (this.state === 'monkeyking2_transform') this.state = 'idle';
+      }, 360);
+    }
+
+    // Monkey King 2 Special (Down + Up): 72-Flip Nimbus Cyclone Dive
+    executeMonkeyKing2AcroDive() {
+      if (this.isKO || this.monkeyKing2AcroCooldown > 0) return;
+      const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
+      const isTrans = this.monkeyKing2TransformTimer > 0;
+      this.monkeyKing2AcroCooldown = MONKEYKING2_ACRO_SPECIAL_COOLDOWN_FRAMES;
+      this.state = 'monkeyking2_acro_dive';
+      this.animFrame = 0;
+      this.invulnerableTimer = 28;
+      if (opp && !opp.isKO) {
+        this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+      }
+      this.vel.x = this.dir * (isTrans ? 28 : 24);
+      showFloatingText('72-FLIP NIMBUS CYCLONE DIVE!');
+      screenShakeRef.current = 24;
+
+      [125, 255].forEach((delay, idx) => {
+        setTimeout(() => {
+          if (this.isKO || !opp || opp.isKO) return;
+          if (Math.abs(opp.pos.x - this.pos.x) < 175) {
+            this.totalHits++;
+            if (this.isPlayer) {
+              setComboCount(this.totalHits);
+              maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+            }
+            opp.takeHit('monkeyking2_acro_dive', this.dir);
+            triggerImpact(opp.pos.x, opp.pos.y - 62, idx === 0 ? '#fde047' : '#f97316', true);
+            monkeyKing2ShockwavesRef.current.push({
+              id: monkeyKing2VfxIdRef.current++,
+              x: opp.pos.x,
+              y: opp.pos.y - 54,
+              radius: 14,
+              maxRadius: 95,
+              life: 0.45,
+              maxLife: 0.45,
+              primaryColor: '#fde047',
+              secondaryColor: '#dc2626',
+              kind: 'nimbus_ring',
+            });
+          }
+        }, delay);
+      });
+
+      setTimeout(() => {
+        if (this.state === 'monkeyking2_acro_dive') {
+          this.state = 'idle';
+          this.vel.x = 0;
+        }
+      }, 390);
+    }
+
+    // Monkey King 2 Ult 1 (C): Aerial Sommersault Cyclone Vortex
+    executeMonkeyKing2Ult1Cyclone(opp: any) {
+      this.comboIndex = 0;
+      this.state = 'monkeyking2_ult1_cyclone';
+      this.animFrame = 0;
+      this.invulnerableTimer = 140;
+      const isTrans = this.monkeyKing2TransformTimer > 0;
+      if (opp && !opp.isKO) this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+      showFloatingText('CELESTIAL SOMERSAULT CYCLONE!');
+      screenShakeRef.current = 30;
+      targetTimeScaleRef.current = 0.42;
+      setTimeout(() => (targetTimeScaleRef.current = 1.0), 200);
+
+      const spinTicks = [150, 290, 430, 570];
+      spinTicks.forEach((delay, idx) => {
+        setTimeout(() => {
+          if (this.isKO || !opp || opp.isKO) return;
+          this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+          this.pos.x = opp.pos.x - this.dir * (idx % 2 === 0 ? 46 : -46);
+          this.totalHits++;
+          if (this.isPlayer) {
+            setComboCount(this.totalHits);
+            maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+          }
+          opp.takeHit('monkeyking2_ult1_spin', this.dir);
+          triggerImpact(opp.pos.x, opp.pos.y - 68, idx % 2 === 0 ? '#fde047' : '#f97316', true);
+          monkeyKing2ShockwavesRef.current.push({
+            id: monkeyKing2VfxIdRef.current++,
+            x: opp.pos.x,
+            y: opp.pos.y - 60,
+            radius: 16,
+            maxRadius: 112,
+            life: 0.45,
+            maxLife: 0.45,
+            primaryColor: '#fde047',
+            secondaryColor: '#f59e0b',
+            kind: 'nimbus_ring',
+          });
+        }, delay);
+      });
+
+      setTimeout(() => {
+        if (this.isKO) return;
+        if (opp && !opp.isKO) {
+          this.totalHits++;
+          if (this.isPlayer) {
+            setComboCount(this.totalHits);
+            maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+          }
+          opp.takeHit('monkeyking2_ult1_slam', this.dir);
+          triggerImpact(opp.pos.x, opp.pos.y - 54, '#ef4444', true);
+          screenShakeRef.current = 46;
+          monkeyKing2ShockwavesRef.current.push({
+            id: monkeyKing2VfxIdRef.current++,
+            x: opp.pos.x,
+            y: opp.pos.y - 46,
+            radius: 22,
+            maxRadius: isTrans ? 210 : 175,
+            life: 0.65,
+            maxLife: 0.65,
+            primaryColor: '#fef08a',
+            secondaryColor: '#dc2626',
+            kind: 'pillar_slam',
+          });
+        }
+        setTimeout(() => {
+          if (this.state === 'monkeyking2_ult1_cyclone') this.state = 'idle';
+        }, 320);
+      }, 740);
+    }
+
+    // Monkey King 2 Ult 2 (V): 72-Clone Acrobatic Sky Barrage
+    executeMonkeyKing2Ult2Clones(opp: any) {
+      this.comboIndex = 0;
+      this.state = 'monkeyking2_ult2_clones';
+      this.animFrame = 0;
+      this.invulnerableTimer = 155;
+      const isTrans = this.monkeyKing2TransformTimer > 0;
+      if (opp && !opp.isKO) this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+      showFloatingText('72-CLONE ACROBATIC SKY BARRAGE!');
+      screenShakeRef.current = 28;
+      targetTimeScaleRef.current = 0.45;
+      setTimeout(() => (targetTimeScaleRef.current = 1.0), 190);
+
+      for (let c = 0; c < 10; c++) {
+        const side = c % 2 === 0 ? 1 : -1;
+        monkeyKing2ClonesRef.current.push({
+          id: monkeyKing2VfxIdRef.current++,
+          ownerIsPlayer: this.isPlayer,
+          x: (opp ? opp.pos.x : this.pos.x + this.dir * 120) - side * (160 + c * 22),
+          y: (opp ? opp.pos.y : this.pos.y) - 62 - (c % 4) * 28,
+          vx: side * (12 + (c % 3) * 2.5),
+          vy: (c % 2 === 0 ? -1.4 : 1.1),
+          dir: side as 1 | -1,
+          spinAngle: c * 0.7,
+          life: 44 + c * 3,
+          maxLife: 44 + c * 3,
+          isTransformed: isTrans,
+        });
+      }
+
+      const ticks = [180, 320, 460, 600, 740];
+      ticks.forEach((delay, idx) => {
+        setTimeout(() => {
+          if (this.isKO || !opp || opp.isKO) return;
+          const hitDir = idx % 2 === 0 ? this.dir : -this.dir;
+          this.totalHits++;
+          if (this.isPlayer) {
+            setComboCount(this.totalHits);
+            maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+          }
+          opp.takeHit('monkeyking2_ult2_clone', hitDir);
+          triggerImpact(opp.pos.x, opp.pos.y - 62, idx % 2 === 0 ? '#fde047' : '#fb923c', true);
+          screenShakeRef.current = 20;
+        }, delay);
+      });
+
+      setTimeout(() => {
+        if (this.isKO) return;
+        if (opp && !opp.isKO) {
+          this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+          this.pos.x = opp.pos.x - this.dir * 42;
+          this.totalHits++;
+          if (this.isPlayer) {
+            setComboCount(this.totalHits);
+            maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+          }
+          opp.takeHit('monkeyking2_ult2_finish', this.dir);
+          triggerImpact(opp.pos.x, opp.pos.y - 54, '#fef08a', true);
+          screenShakeRef.current = 48;
+        }
+        setTimeout(() => {
+          if (this.state === 'monkeyking2_ult2_clones') this.state = 'idle';
+        }, 340);
+      }, 920);
+    }
+
+    // Monkey King 2 Ult 3 (B): Heaven-Splitting Giant Jingu Pillars
+    executeMonkeyKing2Ult3Pillar(opp: any) {
+      this.comboIndex = 0;
+      this.state = 'monkeyking2_ult3_pillar';
+      this.animFrame = 0;
+      this.invulnerableTimer = 160;
+      const isTrans = this.monkeyKing2TransformTimer > 0;
+      if (opp && !opp.isKO) this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+      showFloatingText('HEAVEN-SPLITTING JINGU PILLAR!');
+      screenShakeRef.current = 32;
+      targetTimeScaleRef.current = 0.42;
+      setTimeout(() => (targetTimeScaleRef.current = 1.0), 210);
+
+      const targetX = opp ? opp.pos.x : this.pos.x + this.dir * 160;
+      const floorY = dimensionsRef.current.height - 160;
+      [-95, 0, 95].forEach((offsetX, idx) => {
+        monkeyKing2ProjectilesRef.current.push({
+          id: monkeyKing2VfxIdRef.current++,
+          ownerIsPlayer: this.isPlayer,
+          kind: 'heaven_pillar',
+          x: targetX + offsetX,
+          y: floorY - 320 - idx * 45,
+          vx: 0,
+          vy: 14,
+          dir: (this.dir >= 0 ? 1 : -1) as 1 | -1,
+          rotation: Math.PI * 0.5,
+          length: isTrans ? 240 : 205,
+          thickness: isTrans ? 24 : 20,
+          life: 1.4,
+          maxLife: 1.4,
+          hasHit: true,
+          damageReaction: 'monkeyking2_ult3_pillar',
+          isTransformed: isTrans,
+        });
+      });
+
+      [260, 480].forEach((delay, idx) => {
+        setTimeout(() => {
+          if (this.isKO || !opp || opp.isKO) return;
+          this.pos.x = opp.pos.x - this.dir * 54;
+          this.totalHits++;
+          if (this.isPlayer) {
+            setComboCount(this.totalHits);
+            maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+          }
+          opp.takeHit('monkeyking2_ult3_sweep', this.dir);
+          triggerImpact(opp.pos.x, opp.pos.y - 68, idx === 0 ? '#fde047' : '#ef4444', true);
+          screenShakeRef.current = 28;
+        }, delay);
+      });
+
+      setTimeout(() => {
+        if (this.isKO) return;
+        if (opp && !opp.isKO) {
+          this.totalHits++;
+          if (this.isPlayer) {
+            setComboCount(this.totalHits);
+            maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+          }
+          opp.takeHit('monkeyking2_ult3_pillar', this.dir);
+          triggerImpact(opp.pos.x, opp.pos.y - 52, '#fef08a', true);
+          screenShakeRef.current = 54;
+          monkeyKing2ShockwavesRef.current.push({
+            id: monkeyKing2VfxIdRef.current++,
+            x: opp.pos.x,
+            y: opp.pos.y - 36,
+            radius: 26,
+            maxRadius: 235,
+            life: 0.7,
+            maxLife: 0.7,
+            primaryColor: '#fef08a',
+            secondaryColor: '#f59e0b',
+            kind: 'pillar_slam',
+          });
+        }
+        setTimeout(() => {
+          if (this.state === 'monkeyking2_ult3_pillar') this.state = 'idle';
+        }, 360);
+      }, 760);
+    }
+
+    // Monkey King 2 Ult 4 (N): Lotus Nirvana Spiral Storm
+    executeMonkeyKing2Ult4Nirvana(opp: any) {
+      this.comboIndex = 0;
+      this.state = 'monkeyking2_ult4_nirvana';
+      this.animFrame = 0;
+      this.invulnerableTimer = 175;
+      const isTrans = this.monkeyKing2TransformTimer > 0;
+      if (opp && !opp.isKO) this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+      showFloatingText('GOLDEN LOTUS NIRVANA STORM!');
+      screenShakeRef.current = 34;
+      targetTimeScaleRef.current = 0.36;
+      setTimeout(() => (targetTimeScaleRef.current = 1.0), 220);
+
+      const floorY = dimensionsRef.current.height - 160;
+      for (let i = 0; i < 6; i++) {
+        monkeyKing2ProjectilesRef.current.push({
+          id: monkeyKing2VfxIdRef.current++,
+          ownerIsPlayer: this.isPlayer,
+          kind: 'sky_rain_pillar',
+          x: (opp ? opp.pos.x : this.pos.x + this.dir * 130) + (i - 2.5) * 65,
+          y: floorY - 340 - i * 35,
+          vx: 0,
+          vy: 16,
+          dir: (this.dir >= 0 ? 1 : -1) as 1 | -1,
+          rotation: Math.PI * 0.5,
+          length: 145,
+          thickness: 12,
+          life: 1.5,
+          maxLife: 1.5,
+          hasHit: true,
+          damageReaction: 'monkeyking2_ult4_lotus',
+          isTransformed: isTrans,
+        });
+      }
+
+      const rushDelays = [190, 340, 490, 640];
+      rushDelays.forEach((delay, idx) => {
+        setTimeout(() => {
+          if (this.isKO || !opp || opp.isKO) return;
+          this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+          this.pos.x = opp.pos.x - this.dir * 48;
+          this.totalHits++;
+          if (this.isPlayer) {
+            setComboCount(this.totalHits);
+            maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+          }
+          opp.takeHit('monkeyking2_ult4_lotus', this.dir);
+          triggerImpact(opp.pos.x, opp.pos.y - 68, idx % 2 === 0 ? '#fde047' : '#f472b6', true);
+          monkeyKing2ShockwavesRef.current.push({
+            id: monkeyKing2VfxIdRef.current++,
+            x: opp.pos.x,
+            y: opp.pos.y - 60,
+            radius: 18,
+            maxRadius: 155,
+            life: 0.55,
+            maxLife: 0.55,
+            primaryColor: '#fde047',
+            secondaryColor: '#ec4899',
+            kind: 'lotus_nova',
+          });
+        }, delay);
+      });
+
+      setTimeout(() => {
+        if (this.isKO) return;
+        if (opp && !opp.isKO) {
+          this.totalHits++;
+          if (this.isPlayer) {
+            setComboCount(this.totalHits);
+            maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+          }
+          opp.takeHit('monkeyking2_ult4_detonate', this.dir);
+          triggerImpact(opp.pos.x, opp.pos.y - 54, '#fef08a', true);
+          screenShakeRef.current = 58;
+          monkeyKing2ShockwavesRef.current.push({
+            id: monkeyKing2VfxIdRef.current++,
+            x: opp.pos.x,
+            y: opp.pos.y - 54,
+            radius: 26,
+            maxRadius: 270,
+            life: 0.85,
+            maxLife: 0.85,
+            primaryColor: '#fef08a',
+            secondaryColor: '#ef4444',
+            kind: 'lotus_nova',
+          });
+        }
+        setTimeout(() => {
+          if (this.state === 'monkeyking2_ult4_nirvana') this.state = 'idle';
+        }, 380);
+      }, 880);
+    }
+
+    // Monkey King 2 Ult 5 (M): Great Sage Cosmic Cataclysm Cutscene
+    executeMonkeyKing2Ult5Cataclysm(opp: any) {
+      this.comboIndex = 0;
+      this.state = 'monkeyking2_ult5_cataclysm';
+      this.animFrame = 0;
+      this.invulnerableTimer = 185;
+      if (opp && !opp.isKO) this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+      showFloatingText('GREAT SAGE COSMIC CATACLYSM!');
+      screenShakeRef.current = 42;
+      targetTimeScaleRef.current = 0.35;
+      setTimeout(() => (targetTimeScaleRef.current = 1.0), 260);
+      const { width: arenaW, height: arenaH } = dimensionsRef.current;
+      const targetScreenX = opp
+        ? arenaW * 0.5 + (opp.pos.x - cameraRef.current.x) * cameraRef.current.zoom
+        : arenaW * 0.5;
+      const screenFloorY =
+        arenaH * (arenaH < 500 ? 0.45 : 0.5) +
+        ((arenaH - 160) - cameraRef.current.y) * cameraRef.current.zoom;
+      monkeyKing2CutsceneRef.current = createMonkeyKing2CosmicCutscene({
+        casterIsPlayer: this.isPlayer,
+        casterX: this.pos.x,
+        casterY: this.pos.y,
+        targetX: targetScreenX,
+        floorY: screenFloorY,
+        dir: this.dir as 1 | -1,
+      });
+    }
+
     executeMasterGutBusterRush(opp: any) {
       this.state = 'master_gut_rush';
       this.animFrame = 0;
@@ -23563,6 +24362,46 @@ export default function App() {
         else if (reactionType === 'monkeyking_ult3_pillar') showFloatingText('JINGU BANG PILLAR!');
         else if (reactionType === 'monkeyking_ult4_finish') showFloatingText('72 TRANSFORMATIONS!');
       } else if (
+        reactionType === 'monkeyking2_acro_1' ||
+        reactionType === 'monkeyking2_acro_2' ||
+        reactionType === 'monkeyking2_ult1_spin' ||
+        reactionType === 'monkeyking2_ult2_clone' ||
+        reactionType === 'monkeyking2_ult4_lotus' ||
+        reactionType === 'monkeyking2_ult5_tick'
+      ) {
+        this.state = 'hit_1';
+      } else if (
+        reactionType === 'monkeyking2_acro_3' ||
+        reactionType === 'monkeyking2_acro_4' ||
+        reactionType === 'monkeyking2_acro_5' ||
+        reactionType === 'monkeyking2_acro_dive' ||
+        reactionType === 'monkeyking2_transform_burst' ||
+        reactionType === 'monkeyking2_ult3_sweep'
+      ) {
+        this.state = 'hit_2';
+      } else if (
+        reactionType === 'monkeyking2_uppercut' ||
+        reactionType === 'monkeyking2_far_lance'
+      ) {
+        this.state = 'hit_launch';
+        if (reactionType === 'monkeyking2_uppercut') showFloatingText('NIMBUS SKY VAULT!');
+        else if (reactionType === 'monkeyking2_far_lance') showFloatingText('JINGU NIMBUS LANCE!');
+      } else if (
+        reactionType === 'monkeyking2_acro_6' ||
+        reactionType === 'monkeyking2_ult1_slam' ||
+        reactionType === 'monkeyking2_ult2_finish' ||
+        reactionType === 'monkeyking2_ult3_pillar' ||
+        reactionType === 'monkeyking2_ult4_detonate' ||
+        reactionType === 'monkeyking2_ult5_cataclysm'
+      ) {
+        this.awaitingWallCrater = true;
+        this.state = 'hit_launch';
+        if (reactionType === 'monkeyking2_ult1_slam') showFloatingText('SOMERSAULT CYCLONE SLAM!');
+        else if (reactionType === 'monkeyking2_ult2_finish') showFloatingText('72 CLONE METEOR FINISH!');
+        else if (reactionType === 'monkeyking2_ult3_pillar') showFloatingText('HEAVEN PILLAR SHATTER!');
+        else if (reactionType === 'monkeyking2_ult4_detonate') showFloatingText('LOTUS NIRVANA BURST!');
+        else if (reactionType === 'monkeyking2_ult5_cataclysm') showFloatingText('GREAT SAGE COSMIC CRUSH!');
+      } else if (
         reactionType === 'lego_hit_1' ||
         reactionType === 'lego_hit_2' ||
         reactionType === 'lego_ult1_hit'
@@ -23888,8 +24727,12 @@ export default function App() {
           : this.characterId === 'aimbot'
           ? computeAimbotWeakenedMultiplier(this.warriorSiphonStacks)
           : 1.0;
+      const mk2TransformMult =
+        attacker?.characterId === 'monkeyking2' && reactionType.startsWith('monkeyking2_')
+          ? getMonkeyKing2TransformDamageMultiplier(attacker.monkeyKing2TransformTimer > 0)
+          : 1.0;
       const finalDamage = Math.round(
-        calc.damage * damageMult * white2ComboMult * warriorSiphonMult * warriorWeakenedMult
+        calc.damage * damageMult * white2ComboMult * warriorSiphonMult * warriorWeakenedMult * mk2TransformMult
       );
 
       this.hp -= finalDamage;
@@ -26708,6 +27551,33 @@ export default function App() {
         return;
       }
 
+      // Monkey King 2: Full-Body Celestial Acrobatic Great Sage
+      if (this.characterId === 'monkeyking2') {
+        ctx.save();
+        drawFullMonkeyKing2Canvas(
+          ctx,
+          this.animFrame,
+          this.state,
+          this.angles,
+          lowQ,
+          this.monkeyKing2TransformTimer > 0
+        );
+        if (this.state === 'stunned') {
+          ctx.fillStyle = '#facc15';
+          for (let i = 0; i < 3; i++) {
+            const angle = this.animFrame * 0.18 + (i * Math.PI * 2) / 3;
+            const sx = Math.cos(angle) * 20;
+            const sy = -152 + Math.sin(angle) * 6;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 3.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
+
       // Lego Man: Full-Body Articulated LEGO Minifigure (replaces stickman skeleton completely)
       if (this.characterId === 'legoman') {
         ctx.save();
@@ -27579,6 +28449,11 @@ export default function App() {
     narutoKuramaWavesRef.current = [];
     narutoKuramaBeamRef.current = null;
     narutoKuramaCutsceneRef.current = null;
+    monkeyKing2ProjectilesRef.current = [];
+    monkeyKing2ClonesRef.current = [];
+    monkeyKing2ShockwavesRef.current = [];
+    monkeyKing2AfterimagesRef.current = [];
+    monkeyKing2CutsceneRef.current = null;
     resetMiyagiDojoState(
       miyagiDojoStateRef.current,
       dimensionsRef.current.width,
@@ -27794,6 +28669,11 @@ export default function App() {
     narutoKuramaWavesRef.current = [];
     narutoKuramaBeamRef.current = null;
     narutoKuramaCutsceneRef.current = null;
+    monkeyKing2ProjectilesRef.current = [];
+    monkeyKing2ClonesRef.current = [];
+    monkeyKing2ShockwavesRef.current = [];
+    monkeyKing2AfterimagesRef.current = [];
+    monkeyKing2CutsceneRef.current = null;
         setComboCount(0);
         damagePopupsRef.current = [];
         impactRingsRef.current = [];
@@ -28063,6 +28943,11 @@ export default function App() {
     narutoKuramaWavesRef.current = [];
     narutoKuramaBeamRef.current = null;
     narutoKuramaCutsceneRef.current = null;
+    monkeyKing2ProjectilesRef.current = [];
+    monkeyKing2ClonesRef.current = [];
+    monkeyKing2ShockwavesRef.current = [];
+    monkeyKing2AfterimagesRef.current = [];
+    monkeyKing2CutsceneRef.current = null;
         setComboCount(0);
         damagePopupsRef.current = [];
         impactRingsRef.current = [];
@@ -28326,6 +29211,11 @@ export default function App() {
     narutoKuramaWavesRef.current = [];
     narutoKuramaBeamRef.current = null;
     narutoKuramaCutsceneRef.current = null;
+    monkeyKing2ProjectilesRef.current = [];
+    monkeyKing2ClonesRef.current = [];
+    monkeyKing2ShockwavesRef.current = [];
+    monkeyKing2AfterimagesRef.current = [];
+    monkeyKing2CutsceneRef.current = null;
         setComboCount(0);
         damagePopupsRef.current = [];
         impactRingsRef.current = [];
@@ -28609,13 +29499,15 @@ export default function App() {
       const airHeight = Math.max(0, dimensionsRef.current.height - 160 - Math.min(p1.pos.y, p2.pos.y));
       const zoomBase = Math.max(680, dimensionsRef.current.width * 1.12);
 
-      if (outerEarthZoomRef.current?.active || elementalCutsceneRef.current?.active || warriorSkyCutsceneRef.current?.active || aimbotSkyCutsceneRef.current?.active || narutoKuramaCutsceneRef.current?.active) {
+      if (outerEarthZoomRef.current?.active || elementalCutsceneRef.current?.active || warriorSkyCutsceneRef.current?.active || aimbotSkyCutsceneRef.current?.active || narutoKuramaCutsceneRef.current?.active || monkeyKing2CutsceneRef.current?.active) {
         const casterIsPlayer = outerEarthZoomRef.current?.active
           ? outerEarthZoomRef.current.casterIsPlayer
           : elementalCutsceneRef.current?.active
           ? Boolean(elementalCutsceneRef.current.casterIsPlayer)
           : narutoKuramaCutsceneRef.current?.active
           ? Boolean(narutoKuramaCutsceneRef.current.casterIsPlayer)
+          : monkeyKing2CutsceneRef.current?.active
+          ? Boolean(monkeyKing2CutsceneRef.current.casterIsPlayer)
           : aimbotSkyCutsceneRef.current?.active
           ? Boolean(aimbotSkyCutsceneRef.current.casterIsPlayer)
           : Boolean(warriorSkyCutsceneRef.current?.casterIsPlayer);
@@ -31589,6 +32481,110 @@ export default function App() {
         narutoKuramaBeamRef.current = stepNarutoKuramaBeam(narutoKuramaBeamRef.current, ts);
       }
 
+      // Step Monkey King 2 Cosmic Cutscene, Projectiles, 72-Clones, Shockwaves & Afterimages
+      if (monkeyKing2CutsceneRef.current?.active) {
+        const { width: playW, height: playH } = dimensionsRef.current;
+        const mc = monkeyKing2CutsceneRef.current;
+        const caster = mc.casterIsPlayer ? p1 : p2;
+        const defender = mc.casterIsPlayer ? p2 : p1;
+        if (defender) {
+          mc.targetX = playW * 0.5 + (defender.pos.x - cameraRef.current.x) * cameraRef.current.zoom;
+          mc.floorY =
+            playH * (playH < 500 ? 0.45 : 0.5) +
+            ((playH - 160) - cameraRef.current.y) * cameraRef.current.zoom;
+        }
+        const stepRes = stepMonkeyKing2CosmicCutscene(mc, ts);
+        if (defender && !defender.isKO) {
+          const hitDir = caster ? (defender.pos.x >= caster.pos.x ? 1 : -1) : 1;
+          for (const ev of stepRes.events) {
+            if (caster) {
+              caster.totalHits++;
+              if (caster.isPlayer) {
+                setComboCount(caster.totalHits);
+                maxComboRef.current = Math.max(maxComboRef.current, caster.totalHits);
+              }
+            }
+            defender.takeHit(ev.reactionType, hitDir);
+            const isFinish = ev.type === 'hit_finish';
+            monkeyKing2ShockwavesRef.current.push({
+              id: monkeyKing2VfxIdRef.current++,
+              x: defender.pos.x,
+              y: defender.pos.y - 54,
+              radius: isFinish ? 34 : 18,
+              maxRadius: isFinish ? 310 : 145,
+              life: isFinish ? 0.95 : 0.55,
+              maxLife: isFinish ? 0.95 : 0.55,
+              primaryColor: '#fef08a',
+              secondaryColor: '#dc2626',
+              kind: isFinish ? 'pillar_slam' : 'lotus_nova',
+            });
+            triggerImpact(defender.pos.x, defender.pos.y - 60, isFinish ? '#fef08a' : '#f59e0b', true);
+            screenShakeRef.current = Math.max(screenShakeRef.current, isFinish ? 68 : 28);
+            if (isFinish) {
+              targetTimeScaleRef.current = 0.15;
+              setTimeout(() => (targetTimeScaleRef.current = 1.0), 220);
+            }
+          }
+        }
+        if (!stepRes.active) {
+          monkeyKing2CutsceneRef.current = null;
+          if (caster && caster.state === 'monkeyking2_ult5_cataclysm') {
+            caster.state = 'idle';
+          }
+        } else {
+          monkeyKing2CutsceneRef.current = stepRes.state;
+        }
+      }
+      if (monkeyKing2ProjectilesRef.current.length > 0) {
+        const arenaW = dimensionsRef.current.width;
+        const floorY = dimensionsRef.current.height - 160;
+        const nextProjs: MonkeyKing2StaffProjectile[] = [];
+        for (const proj of monkeyKing2ProjectilesRef.current) {
+          const opp = proj.ownerIsPlayer ? p2 : p1;
+          const owner = proj.ownerIsPlayer ? p1 : p2;
+          const oppX = opp ? opp.pos.x : -9999;
+          const oppY = opp ? opp.pos.y : floorY;
+          const res = stepMonkeyKing2StaffProjectile(proj, oppX, oppY, arenaW, floorY, ts);
+          if (res.hitTriggered && opp && !opp.isKO && opp.invulnerableTimer <= 0) {
+            if (owner) {
+              owner.totalHits++;
+              owner.ultMeter = addUltimateCharge(owner.ultMeter, ULTIMATE_GAINS.LAND_HIT);
+              if (owner.isPlayer) {
+                setComboCount(owner.totalHits);
+                maxComboRef.current = Math.max(maxComboRef.current, owner.totalHits);
+                playerUltimateRef.current = owner.ultMeter;
+                setUltMeter(Math.round(owner.ultMeter));
+              }
+            }
+            opp.takeHit(res.proj.damageReaction, res.proj.dir);
+            triggerImpact(opp.pos.x, opp.pos.y - 60, '#fde047', true);
+            screenShakeRef.current = Math.max(screenShakeRef.current, 22);
+          }
+          if (res.active) nextProjs.push(res.proj);
+        }
+        monkeyKing2ProjectilesRef.current = nextProjs;
+      }
+      if (monkeyKing2ClonesRef.current.length > 0) {
+        const nextClones: MonkeyKing2AcroClone[] = [];
+        for (const cl of monkeyKing2ClonesRef.current) {
+          const res = stepMonkeyKing2AcroClone(cl, ts);
+          if (res.active) nextClones.push(res.clone);
+        }
+        monkeyKing2ClonesRef.current = nextClones;
+      }
+      if (monkeyKing2ShockwavesRef.current.length > 0) {
+        monkeyKing2ShockwavesRef.current.forEach((sw) => {
+          sw.life -= 0.04 * ts;
+        });
+        monkeyKing2ShockwavesRef.current = monkeyKing2ShockwavesRef.current.filter((sw) => sw.life > 0);
+      }
+      if (monkeyKing2AfterimagesRef.current.length > 0) {
+        monkeyKing2AfterimagesRef.current.forEach((img) => {
+          img.life -= ts;
+        });
+        monkeyKing2AfterimagesRef.current = monkeyKing2AfterimagesRef.current.filter((img) => img.life > 0);
+      }
+
       // Update Tentacle Man 2 Slice Arcs, 4 Dynamic Stars, Web Matrix & Swarm Dome
       if (tentacle2SliceArcsRef.current.length > 0) {
         const arcs = tentacle2SliceArcsRef.current;
@@ -31721,7 +32717,8 @@ export default function App() {
           Boolean(elementalCutsceneRef.current?.active) ||
           Boolean(warriorSkyCutsceneRef.current?.active) ||
           Boolean(aimbotSkyCutsceneRef.current?.active) ||
-          Boolean(narutoKuramaCutsceneRef.current?.active);
+          Boolean(narutoKuramaCutsceneRef.current?.active) ||
+          Boolean(monkeyKing2CutsceneRef.current?.active);
         if (!activeCutscene) {
           for (const fighter of [p1, p2]) {
             if (
@@ -31990,7 +32987,8 @@ export default function App() {
           : activeMatchCharId === 'galaxyman' ||
             activeMatchCharId === 'gungirl' ||
             activeMatchCharId === 'tentacle2' ||
-            activeMatchCharId === 'legoman3'
+            activeMatchCharId === 'legoman3' ||
+            activeMatchCharId === 'monkeyking2'
           ? 'ULT READY · [C / V / B / N / M]'
           : activeMatchCharId === 'spiderman' ||
             activeMatchCharId === 'crag' ||
@@ -32828,6 +33826,15 @@ export default function App() {
         drawMonkeyAerialStaff(ctx, staff, lowQ);
       });
       drawMonkeyCatchRingsAndClouds(ctx, monkeyCatchRingsRef.current, monkeyCloudPuffsRef.current, lowQ);
+      drawMonkeyKing2WorldVfx(ctx, {
+        projectiles: monkeyKing2ProjectilesRef.current,
+        clones: monkeyKing2ClonesRef.current,
+        shockwaves: monkeyKing2ShockwavesRef.current,
+        afterimages: monkeyKing2AfterimagesRef.current,
+        cutscene: monkeyKing2CutsceneRef.current,
+        animFrame: p1.animFrame,
+        isLowQuality: lowQ,
+      });
       drawLegoAttackVisuals(ctx, legoAttackVisualsRef.current, lowQ);
       drawLegoConstructedWeapons(ctx, legoConstructedWeaponsRef.current, lowQ);
       drawLegoBrickParticles(ctx, legoBricksRef.current, lowQ);
@@ -33473,6 +34480,31 @@ export default function App() {
           cdY
         );
       }
+      if (p1.characterId === 'monkeyking2') {
+        const cdY = hudY + 64 * scale;
+        const isTrans = p1.monkeyKing2TransformTimer > 0;
+        const transReady = canActivateMonkeyKing2Transform(p1.monkeyKing2TransformTimer, p1.monkeyKing2TransformCooldown);
+        const transSecs = Math.max(1, Math.ceil((isTrans ? p1.monkeyKing2TransformTimer : p1.monkeyKing2TransformCooldown) / 60));
+        const diveReady = p1.monkeyKing2AcroCooldown <= 0;
+        ctx.fillStyle = isTrans ? '#fef08a' : transReady ? '#fbbf24' : '#94a3b8';
+        ctx.font = `700 ${Math.round(9.5 * scale)}px "JetBrains Mono", monospace`;
+        ctx.textAlign = 'left';
+        const formTxt = isTrans
+          ? `SAGE FORM ACTIVE: ${transSecs}s`
+          : transReady
+          ? 'SAGE FORM: READY [Q]'
+          : `SAGE FORM: ${transSecs}s CD`;
+        const diveTxt = diveReady ? '72-FLIP DIVE [▼+UP]' : `DIVE ${Math.max(1, Math.ceil(p1.monkeyKing2AcroCooldown / 60))}s`;
+        ctx.fillText(`${formTxt} · ${diveTxt}`, hudX, cdY);
+        if (isTrans) {
+          const barW = 148 * scale;
+          const pct = Math.max(0, p1.monkeyKing2TransformTimer / MONKEYKING2_TRANSFORM_DURATION_FRAMES);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(hudX, cdY + 4 * scale, barW, 4 * scale);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(hudX, cdY + 4 * scale, barW * pct, 4 * scale);
+        }
+      }
       if (p1.characterId === 'elemental') {
         const cdY = hudY + 64 * scale;
         const barW = 148 * scale;
@@ -33564,6 +34596,9 @@ export default function App() {
       }
       if (k === 'q' && p1Ref.current?.characterId === 'monkeyking') {
         p1Ref.current.executeMonkeyKingStaffThrow();
+      }
+      if (k === 'q' && p1Ref.current?.characterId === 'monkeyking2') {
+        p1Ref.current.executeMonkeyKing2Transform();
       }
       if (k === 'q' && p1Ref.current?.characterId === 'galaxyman') {
         const nextSkin = cycleGalaxySkin(galaxySkinRef.current);
@@ -34635,7 +35670,7 @@ export default function App() {
                 ? 'TOILET'
                 : activeChar.id === 'gangster'
                 ? 'VAN DRVB'
-                : activeChar.id === 'monkeyking'
+                : activeChar.id === 'monkeyking' || activeChar.id === 'monkeyking2'
                 ? 'CYCLONE'
                 : activeChar.id === 'gungirl'
                 ? 'PISTOLS'
@@ -34729,6 +35764,8 @@ export default function App() {
                 ? 'ROLLER'
                 : activeChar.id === 'gangster'
                 ? 'CREW JMP'
+                : activeChar.id === 'monkeyking2'
+                ? '72 CLONES'
                 : activeChar.id === 'monkeyking'
                 ? 'NIMBUS SKY'
                 : activeChar.id === 'gungirl'
@@ -34828,6 +35865,8 @@ export default function App() {
                   ? 'PIANO+SAFE'
                   : activeChar.id === 'gangster'
                   ? 'CEMENT'
+                  : activeChar.id === 'monkeyking2'
+                  ? 'PILLARS'
                   : activeChar.id === 'monkeyking'
                   ? 'GIANT POLE'
                   : activeChar.id === 'gungirl'
@@ -34896,7 +35935,7 @@ export default function App() {
                 }}
                 onPointerCancel={() => setKey('ultimate4', false)}
               >
-                {activeChar.id === 'narutokurama' ? 'COLOS [N]' : activeChar.id === 'narutorage1' ? 'RAMPAGE' : activeChar.id === 'naruto' ? 'KURAMA' : activeChar.id === 'warrior' ? 'SKY SLAM' : activeChar.id === 'aimbot' ? '32-ORBIT' : activeChar.id === 'galaxyman' ? 'ASTRAL' : activeChar.id === 'legoman' ? 'WEAPON SYS' : activeChar.id === 'legoman2' ? 'SPDR-VERSE' : activeChar.id === 'legoman3' ? 'MEGA TRAIN' : activeChar.id === 'gangster' ? 'VAN SWARM' : activeChar.id === 'monkeyking' ? '72 CLONES' : activeChar.id === 'gungirl' ? 'GUNSHIP' : activeChar.id === 'tentacle2' ? 'ORBIT DRP' : activeChar.id === 'tentacle' ? 'ABYSS CAGE' : activeChar.id === 'mecca' ? 'OMEGA VRTX' : activeChar.id === 'crag' ? 'METEOR' : 'SYMBIOTE'}
+                {activeChar.id === 'narutokurama' ? 'COLOS [N]' : activeChar.id === 'narutorage1' ? 'RAMPAGE' : activeChar.id === 'naruto' ? 'KURAMA' : activeChar.id === 'warrior' ? 'SKY SLAM' : activeChar.id === 'aimbot' ? '32-ORBIT' : activeChar.id === 'galaxyman' ? 'ASTRAL' : activeChar.id === 'legoman' ? 'WEAPON SYS' : activeChar.id === 'legoman2' ? 'SPDR-VERSE' : activeChar.id === 'legoman3' ? 'MEGA TRAIN' : activeChar.id === 'gangster' ? 'VAN SWARM' : activeChar.id === 'monkeyking2' ? 'NIRVANA' : activeChar.id === 'monkeyking' ? '72 CLONES' : activeChar.id === 'gungirl' ? 'GUNSHIP' : activeChar.id === 'tentacle2' ? 'ORBIT DRP' : activeChar.id === 'tentacle' ? 'ABYSS CAGE' : activeChar.id === 'mecca' ? 'OMEGA VRTX' : activeChar.id === 'crag' ? 'METEOR' : 'SYMBIOTE'}
               </button>
               );
             })()}
@@ -34924,7 +35963,7 @@ export default function App() {
                 }}
                 onPointerCancel={() => setKey('ultimate5', false)}
               >
-                {activeChar.id === 'narutokurama' ? 'SHURK [M]' : activeChar.id === 'galaxyman' ? 'QUASAR [M]' : activeChar.id === 'tentacle2' ? 'SWARM [M]' : activeChar.id === 'legoman3' ? 'FORTRESS [M]' : 'NUKE [M]'}
+                {activeChar.id === 'narutokurama' ? 'SHURK [M]' : activeChar.id === 'galaxyman' ? 'QUASAR [M]' : activeChar.id === 'tentacle2' ? 'SWARM [M]' : activeChar.id === 'legoman3' ? 'FORTRESS [M]' : activeChar.id === 'monkeyking2' ? 'COSMIC [M]' : 'NUKE [M]'}
               </button>
               );
             })()}
@@ -35044,6 +36083,21 @@ export default function App() {
                 }}
               >
                 STAFF TOSS [Q]
+              </button>
+            )}
+            {activeChar.id === 'monkeyking2' && (
+              <button
+                type="button"
+                className="ctrl-btn !w-[76px] !text-[9px] leading-tight px-1 font-black transition-all bg-gradient-to-br from-yellow-300 via-amber-400 to-red-600 text-slate-950 border-yellow-100 hover:brightness-110 shadow-md shadow-amber-400/50"
+                id="btn-mk2-transform"
+                aria-label="Celestial Sage Transform"
+                title="Activate Celestial Great Sage Transformation (Key Q)"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  p1Ref.current?.executeMonkeyKing2Transform();
+                }}
+              >
+                SAGE FORM [Q]
               </button>
             )}
             {activeChar.id === 'galaxyman' && (

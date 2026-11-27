@@ -81,7 +81,7 @@ export const BrandEmblemSvg: React.FC<BrandEmblemSvgProps> = ({
         </div>
         {!compact && (
           <div className="text-[11px] text-slate-400 font-medium tracking-wide mt-0.5 whitespace-nowrap">
-            36 Fighters · Dual Ultimates
+            38 Fighters · Multi-Ultimates
           </div>
         )}
       </div>

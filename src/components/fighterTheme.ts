@@ -273,6 +273,16 @@ const FIGHTER_THEMES: Partial<Record<CharacterId, FighterVisualTheme>> = {
     shortTrait: 'Air-Spin Ruyi Staff & Catch',
     ultSlotLabels: { 1: 'CYCLONE', 2: 'NIMBUS SKY', 3: 'GIANT POLE', 4: '72 CLONES' },
   },
+  monkeyking2: {
+    code: 'SAGE2',
+    primary: '#facc15',
+    secondary: '#dc2626',
+    glow: 'rgba(250, 204, 21, 0.6)',
+    textOnPrimary: '#09090b',
+    badgeText: '5 ULTS · SAGE FORM',
+    shortTrait: 'Aerobatic Flips & Celestial Form',
+    ultSlotLabels: { 1: 'CYCLONE', 2: '72 CLONES', 3: 'PILLARS', 4: 'NIRVANA', 5: 'COSMIC [M]' },
+  },
   legoman: {
     code: 'LEGO',
     primary: '#facc15',
